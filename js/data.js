@@ -807,6 +807,80 @@ export const SCENARIOS = [
       },
     ],
   },
+
+  {
+    id: 'pumpFailure',
+    title: 'No Delivery',
+    subtitle: 'Pump failure',
+    icon: '⚠️',
+    difficulty: 4,
+    tag: 'Pump',
+    blurb: 'The pump is humming and nothing is arriving. The line climbs and the ketones come before the alarm does.',
+    startMin: 8 * 60,
+    duration: 1440,
+    rapid: 'aspart',
+    basalMode: 'pump',
+    profile: { weight: 70, isf: 50, icr: 12, basalRate: 0.75, startGlucose: 142, egpBaseline: 0.52 },
+    startEffects: [{ type: 'egp', value: 0.45, dur: 360, label: 'Infusion set blocked' }],
+    goals: [...baseRules, 'Recognise a pump failure before the ketones do.'],
+    intro: 'At 06:00 you bolused for breakfast and the pump clicked as usual. By 08:00 glucose is 142 and rising, and the pump still says it is delivering. A kinked cannula looks exactly like a working pump — the reservoir empties, the history fills, and none of it reaches you. Without insulin the body starts breaking down fat, and that is when the day stops being about a number.',
+    events: [
+      {
+        at: 75, kind: 'moment', title: 'Rising with no reason',
+        text: '09:15. You have not eaten since breakfast and the line has climbed for an hour. The pump reports no alarm.',
+        hint: 'High and rising with no food and a pump: suspect the site before you suspect the meal. Ketones, a new set, and insulin by pen in a fresh spot are the three-part answer.',
+        options: [
+          { label: 'Change the set, then bolus by pen', detail: 'New site · insulin flows again', effect: { type: 'egp', value: -0.45, dur: 300, label: 'New infusion set' } },
+          { label: 'Bolus again through the pump', detail: 'Same site · may not arrive', skip: true },
+          { label: 'Wait and see', detail: 'The climb continues', danger: true },
+        ],
+      },
+      {
+        at: 180, kind: 'moment', title: 'Checking ketones',
+        text: '11:00. The strip turns purple: blood ketones 1.4 mmol/L. You feel thirsty and slightly sick.',
+        hint: 'Ketones with high glucose is the warning before DKA. Water, insulin that actually arrives, and a recheck in two hours; if you keep vomiting, it is a hospital problem, not a game.',
+        options: [
+          { label: 'Water, insulin, recheck in 2 h', detail: 'The standard sick-day response', effect: { type: 'egp', value: -0.05, dur: 60, label: 'Fluids' } },
+          { label: 'Ignore the ketones', detail: 'They climb with the glucose', danger: true },
+        ],
+      },
+      {
+        at: 300, kind: 'meal', title: 'Lunch, carefully',
+        text: '13:00. The line is finally turning. You are hungry but wary of food.',
+        options: [
+          { label: 'Soup and bread', detail: '35 g carbs · gentle', eat: [{ food: 'mercimek' }, { food: 'beyazEkmek' }] },
+          { label: 'Salad and grilled chicken', detail: '8 g carbs', eat: [{ food: 'tavukSalata' }] },
+          { label: 'Skip lunch', detail: '0 g carbs', skip: true },
+        ],
+      },
+      {
+        at: 540, kind: 'moment', title: 'The replacement set',
+        text: '17:00. The high is over, but the set you changed this morning is on your abdomen and you have a spare.',
+        hint: 'A site that failed once can fail again in the same spot. Rotating the site is the boring habit that prevents the repeat.',
+        options: [
+          { label: 'Move it to the other side', detail: 'Rotate the site', effect: { type: 'egp', value: -0.04, dur: 30, label: 'Rotated site' } },
+          { label: 'Leave it where it is', detail: 'Same spot', skip: true },
+        ],
+      },
+      {
+        at: 720, kind: 'meal', title: 'Dinner',
+        text: '20:00. A normal dinner, for once, with a working site and a line in range.',
+        options: [
+          { label: 'Rice, chicken and salad', detail: '51 g carbs', eat: [{ food: 'pilav' }, { food: 'tavukSalata' }] },
+          { label: 'Bulgur and beans', detail: '66 g carbs · slow', eat: [{ food: 'bulgur' }, { food: 'fasulye' }] },
+        ],
+      },
+      {
+        at: 960, kind: 'moment', title: 'Before sleep',
+        text: '00:00. The last set change was this morning. You are tired and the reservoir is nearly empty.',
+        hint: 'Changing a reservoir at midnight, half asleep, is how the next failure happens. Do it now, while you are still awake enough to do it properly.',
+        options: [
+          { label: 'Change the reservoir now', detail: 'Boring, but done right', skip: true },
+          { label: 'Top it up tomorrow', detail: 'Runs dry overnight', danger: false, skip: true },
+        ],
+      },
+    ],
+  },
 ];
 
 export const SCENARIO_MAP = Object.fromEntries(SCENARIOS.map((s) => [s.id, s]));
