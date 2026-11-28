@@ -1,0 +1,61 @@
+name: Checks
+
+# Pages publishes on every push to main, so the same three commands run here and
+# turn the commit red when any of them fails.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Test, validate, audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      # each check runs even if an earlier one failed, so the run shows all three
+      - name: Model and engine tests
+        id: test
+        continue-on-error: true
+        run: npm test
+
+      - name: Scenario content
+        id: validate
+        continue-on-error: true
+        run: npm run validate
+
+      - name: Winnability audit
+        id: audit
+        continue-on-error: true
+        run: npm run audit
+
+      - name: Result
+        if: always()
+        run: |
+          {
+            echo "## Checks"
+            echo ""
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| \`npm test\` | ${{ steps.test.outcome }} |"
+            echo "| \`npm run validate\` | ${{ steps.validate.outcome }} |"
+            echo "| \`npm run audit\` | ${{ steps.audit.outcome }} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${{ steps.test.outcome }}" != "success" ] \
+            || [ "${{ steps.validate.outcome }}" != "success" ] \
+            || [ "${{ steps.audit.outcome }}" != "success" ]; then
+            echo "::error::A check failed for this commit. GitHub Pages may already be serving it — fix forward with the next push."
+            exit 1
+          fi
+          echo "All checks passed."

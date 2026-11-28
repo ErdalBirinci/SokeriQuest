@@ -1,5 +1,7 @@
 # SokeriQuest
 
+[![Checks](https://github.com/ErdalBirinci/SokeriQuest/actions/workflows/checks.yml/badge.svg)](https://github.com/ErdalBirinci/SokeriQuest/actions/workflows/checks.yml)
+
 A browser simulation of one day with type 1 diabetes. You wake up, eat, dose, work,
 train, get ill or eat out — and the glucose line shows exactly how each decision
 landed. No accounts, no backend, no tracking: an HTML page and a physiology model.
@@ -22,6 +24,11 @@ npm run validate   # content check: ids, foods, effects, Turkish leftovers
 ```
 
 Node 20+ is enough. There are no dependencies to install.
+
+Those three commands also run in GitHub Actions on every push to `main`
+(`.github/workflows/checks.yml`). Pages publishes whether or not the run is green, so
+the workflow is the gate that tells you: a red X on the commit means one of the three
+failed, and the run summary says which one.
 
 ## What is simulated
 
