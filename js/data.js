@@ -102,6 +102,16 @@ export const SCENARIOS = [
         ],
       },
       {
+        at: 400, kind: 'predict', title: 'Two hours from now',
+        text: 'Lunch is over. Before the CGM tells you, commit to a forecast: where will glucose be in two hours?',
+        hint: 'Rice pilaf peaks around 45 minutes after the first bite; the bolus peaks a little later. Two hours is when the two curves have both finished.',
+        options: [
+          { label: 'Below 70 — heading low', prediction: 'low' },
+          { label: '70–180 — still in range', prediction: 'range' },
+          { label: 'Above 180 — the carbs won', prediction: 'high' },
+        ],
+      },
+      {
         at: 570, kind: 'moment', title: 'The pastry table',
         text: 'Someone brought honey pastry to the office. The smell has filled the corridor. You check your CGM.',
         options: [
@@ -390,6 +400,16 @@ export const SCENARIOS = [
           { label: 'Easy 40-minute run', detail: 'Moderate · steady fall', effect: { type: 'exercise', value: 0.55, dur: 45, label: 'Run' } },
           { label: 'Intervals', detail: 'Up first, then a sharp drop', effect: { type: 'exercise', value: 0.85, dur: 40, label: 'Intervals' }, effect2: { type: 'egp', value: 0.35, dur: 25, label: 'Adrenaline' } },
           { label: 'Not running today', detail: 'No activity', skip: true },
+        ],
+      },
+      {
+        at: 150, kind: 'predict', title: 'After the run',
+        text: 'You are lacing up. In two hours, where do you expect the line to be?',
+        hint: 'Exercise makes insulin work harder for hours afterwards, not only while you move.',
+        options: [
+          { label: 'Below 70 — the run plus insulin', prediction: 'low' },
+          { label: '70–180 — steady', prediction: 'range' },
+          { label: 'Above 180 — breakfast wins', prediction: 'high' },
         ],
       },
       {

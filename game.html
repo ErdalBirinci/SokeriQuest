@@ -342,14 +342,49 @@
     <div class="end-grid" id="endStats"></div>
     <div class="end-chart"><svg id="endChart"></svg></div>
     <p class="end-ghost" id="endGhost" hidden></p>
+    <p class="end-target" id="endTarget" hidden></p>
+    <div class="end-metrics" id="endMetrics"></div>
     <div class="end-notes">
       <h3>What this day taught</h3>
       <ul id="endNotes"></ul>
     </div>
+    <div class="end-section" id="endTableWrap" hidden>
+      <h3>Same day, as numbers</h3>
+      <div class="end-table" id="endTable"></div>
+    </div>
+    <div class="end-section" id="endAgpWrap" hidden>
+      <h3>Your last days</h3>
+      <div class="end-agp"><svg id="endAgp" role="img" aria-label="Glucose profile across the saved days"></svg></div>
+      <p class="end-ghost" id="endAgpNote"></p>
+    </div>
+    <div class="end-section" id="endDecisions" hidden>
+      <h3>What if?</h3>
+      <p class="end-ghost">Replay the same day with one decision changed. The engine is deterministic, so only that choice moves the line.</p>
+      <ul class="end-decisions" id="endDecisionList"></ul>
+    </div>
+    <div class="end-section" id="endQuiz" hidden>
+      <h3>Did it stick?</h3>
+      <div id="endQuizBody"></div>
+    </div>
     <div class="modal-actions">
+      <button class="btn ghost" id="endTableToggle">Readings table</button>
       <button class="btn ghost" id="endShare">Copy link to this day</button>
       <button class="btn ghost" id="endSelect">Scenarios</button>
       <button class="btn primary" id="endRetry">Play again</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayWhatIf">
+  <div class="modal wide">
+    <div class="modal-kicker">What if</div>
+    <h2 id="whatIfTitle">Another choice</h2>
+    <p class="modal-text" id="whatIfText"></p>
+    <div class="options" id="whatIfOptions"></div>
+    <div class="end-chart"><svg id="whatIfChart"></svg></div>
+    <p class="end-ghost" id="whatIfResult"></p>
+    <div class="modal-actions">
+      <button class="btn ghost" id="whatIfBack">Back to the day</button>
     </div>
   </div>
 </div>

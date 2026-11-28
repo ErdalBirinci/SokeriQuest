@@ -10,6 +10,10 @@ import {
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
+import { saveDay } from './history.js';
+import { drawAgp } from './agp.js';
+import { pickQuestions } from './quiz.js';
+import { describeAction, alternativesFor, replayAlternative } from './counterfactual.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -67,13 +71,17 @@ export class UI {
     this.game.on('end', (res) => this.showEnd(res));
     this.render();
 
+    // a challenge link carries a time-in-range target with it
+    const target = Number(new URLSearchParams(location.search).get('target')) || 0;
+    this.target = target;
+
     // a shared day replays itself and opens its own debrief
     const shared = readDay(location.search);
     if (shared) {
       const res = replayDay(shared.scenario, shared.actions);
       if (res) {
         close('overlaySelect');
-        this.showEnd({ ...res, shared: true });
+        this.showEnd({ ...res, shared: true, target: shared.target || target });
       }
       return;
     }
@@ -254,6 +262,26 @@ export class UI {
       b.addEventListener('click', () => this.closeMenu());
     });
 
+    // debrief extras
+    $('endTableToggle').addEventListener('click', () => {
+      const wrap = $('endTableWrap');
+      wrap.hidden = !wrap.hidden;
+      $('endTableToggle').classList.toggle('active', !wrap.hidden);
+    });
+    $('endQuizBody').addEventListener('click', (e) => {
+      const b = e.target.closest('button.quiz-opt');
+      if (b) this.answerQuiz(Number(b.dataset.q), Number(b.dataset.o));
+    });
+    $('endDecisionList').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-whatif]');
+      if (b && this.lastEnd) this.openWhatIf(this.lastEnd, Number(b.dataset.whatif));
+    });
+    $('whatIfOptions').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-alt]');
+      if (b) this.runWhatIf(Number(b.dataset.alt));
+    });
+    $('whatIfBack').addEventListener('click', () => close('overlayWhatIf'));
+
     // end
     $('endRetry').addEventListener('click', () => {
       close('overlayEnd');
@@ -268,7 +296,7 @@ export class UI {
     // keyboard
     window.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea')) return;
-      const anyAction = ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo'].some((id) => $(id).classList.contains('open'));
+      const anyAction = ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf'].some((id) => $(id).classList.contains('open'));
       if (e.key === 'Escape' && anyAction) {
         this.closeMenu();
         return;
@@ -353,7 +381,7 @@ export class UI {
   }
 
   closeMenu() {
-    ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo'].forEach(close);
+    ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf'].forEach(close);
     if (this.menuResume && this.game.status === 'menu') {
       this.game.status = 'running';
     }
@@ -364,7 +392,7 @@ export class UI {
   /* ==================== events ==================== */
 
   showEvent(ev) {
-    $('eventKicker').textContent = ev.kind === 'meal' ? 'Meal' : 'Situation';
+    $('eventKicker').textContent = ev.kind === 'meal' ? 'Meal' : ev.kind === 'predict' ? 'Forecast' : 'Situation';
     $('eventTime').textContent = fmt(this.game.scenario.startMin + ev.at);
     $('eventTitle').textContent = ev.title;
     $('eventText').textContent = ev.text;
@@ -577,10 +605,17 @@ export class UI {
 
     $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}${n.why ? ' why' : ''}">${n.text}</li>`).join('');
 
+    this.lastEnd = res;
+    this.renderMetrics(res);
+    this.renderTarget(res);
+    this.renderDecisions(res);
+    this.renderQuiz(res);
+    this.renderTable(res);
+
     const shareBtn = $('endShare');
     shareBtn.textContent = 'Copy link to this day';
     shareBtn.onclick = async () => {
-      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname);
+      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname, res.target || this.target || 0);
       try {
         await navigator.clipboard.writeText(url);
         shareBtn.textContent = 'Link copied';
@@ -607,7 +642,125 @@ export class UI {
     if (!ghost) legend.hidden = true;
 
     open('overlayEnd');
-    requestAnimationFrame(() => drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin, ghost));
+    requestAnimationFrame(() => {
+      drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin, ghost);
+      this.renderAgp(res);
+    });
+  }
+
+  /* ---------------- debrief extras ---------------- */
+
+  renderTarget(res) {
+    const el = $('endTarget');
+    const target = res.target || this.target || 0;
+    el.hidden = !target;
+    if (!target) return;
+    el.textContent = res.tir >= target
+      ? `Challenge target ${target}% in range — met with ${res.tir}%.`
+      : `Challenge target ${target}% in range — this day finished at ${res.tir}%.`;
+  }
+
+  renderMetrics(res) {
+    const m = res.metrics;
+    const el = $('endMetrics');
+    if (!m) { el.innerHTML = ''; return; }
+    el.innerHTML = `
+      <div class="end-stat"><span>Tight range 70–140</span><b>${m.titr}<small>%</small></b></div>
+      <div class="end-stat ${m.cv > 36 ? 'warn' : 'good'}"><span>Variability (CV)</span><b>${m.cv}<small>%</small></b></div>
+      <div class="end-stat"><span>Estimated A1c (GMI)</span><b>${m.gmi}<small>%</small></b></div>`;
+  }
+
+  renderAgp(res) {
+    if (res.shared) return; // a replayed day must not be stored twice
+    const days = saveDay(res.scenario.id, res.series, res.scenario.startMin);
+    if (!days.length) return;
+    $('endAgpWrap').hidden = false;
+    $('endAgpNote').textContent = `${days.length} day${days.length > 1 ? 's' : ''} saved in this browser — the band is the middle 50% of readings, the line is the median, by time of day.`;
+    drawAgp($('endAgp'), days);
+  }
+
+  renderTable(res) {
+    const rows = [];
+    for (let t = 0; t <= res.scenario.duration; t += 60) {
+      const p = res.series.find((q) => q.t >= t) || res.series[res.series.length - 1];
+      const cls = p.g < 70 ? 'low' : p.g > 180 ? 'high' : '';
+      rows.push(`<tr class="${cls}"><td class="num">${fmt(res.scenario.startMin + t)}</td><td class="num">${Math.round(p.g)}</td><td>${p.g < 70 ? 'Low' : p.g > 180 ? 'High' : 'In range'}</td></tr>`);
+    }
+    $('endTable').innerHTML = `<table><caption class="visually-hidden">Glucose every hour through the day</caption><thead><tr><th>Time</th><th>mg/dL</th><th>Band</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+    $('endTableWrap').hidden = true;
+  }
+
+  renderDecisions(res) {
+    const actions = res.actions || [];
+    const interesting = actions
+      .map((a, i) => ({ a, i }))
+      .filter(({ a }) => {
+        if (a.k === 'bolus') return true;
+        if (a.k !== 'opt') return false;
+        // a forecast changes nothing in the body, so there is nothing to replay
+        const ev = res.scenario.events[Number(String(a.id).split(':')[1])];
+        return Boolean(ev) && ev.kind !== 'predict';
+      })
+      .slice(-6);
+    $('endDecisions').hidden = !interesting.length;
+    $('endDecisionList').innerHTML = interesting.map(({ a, i }) => `
+      <li><span>${describeAction(a, res.scenario)}</span><button class="tiny-btn" data-whatif="${i}">What if…</button></li>`).join('');
+  }
+
+  renderQuiz(res) {
+    const questions = pickQuestions(res.flags || {});
+    $('endQuiz').hidden = !questions.length;
+    if (!questions.length) return;
+    this.quiz = questions;
+    $('endQuizBody').innerHTML = questions.map((q, qi) => `
+      <div class="quiz-q" data-q="${qi}">
+        <p>${q.q}</p>
+        <div class="quiz-opts">
+          ${q.options.map((o, oi) => `<button class="tiny-btn quiz-opt" data-q="${qi}" data-o="${oi}">${o}</button>`).join('')}
+        </div>
+        <p class="quiz-why" hidden></p>
+      </div>`).join('');
+  }
+
+  answerQuiz(qi, oi) {
+    const q = this.quiz[qi];
+    const box = $('endQuizBody').querySelector(`.quiz-q[data-q="${qi}"]`);
+    const right = q.right === oi;
+    box.querySelectorAll('.quiz-opt').forEach((b) => {
+      const o = Number(b.dataset.o);
+      b.classList.toggle('right', o === q.right);
+      b.classList.toggle('wrong', o === oi && !right);
+      b.disabled = true;
+    });
+    const why = box.querySelector('.quiz-why');
+    why.hidden = false;
+    why.textContent = (right ? 'Correct. ' : 'Not quite. ') + q.why;
+  }
+
+  openWhatIf(res, index) {
+    const action = res.actions[index];
+    const alts = alternativesFor(action, res.scenario, index);
+    if (!alts.length) return;
+    this.whatIf = { res, alts };
+    $('whatIfTitle').textContent = describeAction(action, res.scenario);
+    $('whatIfText').textContent = 'Pick a different choice for this moment. The rest of the day stays exactly as you played it.';
+    $('whatIfResult').textContent = '';
+    $('whatIfChart').innerHTML = '';
+    $('whatIfOptions').innerHTML = alts.map((alt, i) => `
+      <button class="option" data-alt="${i}">
+        <span class="op-main"><b>${alt.label}</b></span><span class="op-arrow">›</span>
+      </button>`).join('');
+    open('overlayWhatIf');
+  }
+
+  runWhatIf(index) {
+    const { res, alts } = this.whatIf;
+    const alt = alts[index];
+    const result = replayAlternative(res.scenario, res.actions, alt);
+    if (!result) return;
+    const delta = result.tir - res.tir;
+    $('whatIfResult').textContent = `${alt.label}: ${result.tir}% in range (${delta > 0 ? '+' : ''}${delta} points), score ${result.score}. The dashed line is that alternative; the solid line is what you played.`;
+    requestAnimationFrame(() => drawDayChart($('whatIfChart'), res.series, res.scenario.duration, res.scenario.startMin, result.series));
   }
 
   /* ==================== frame ==================== */

@@ -14,7 +14,8 @@ import { INSULINS } from '../js/model.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EFFECT_TYPES = new Set(['sens', 'egp', 'exercise']);
-const KINDS = new Set(['meal', 'moment']);
+const KINDS = new Set(['meal', 'moment', 'predict']);
+const FORECASTS = new Set(['low', 'range', 'high']);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 
 function checkScenario(sc, problems) {
@@ -58,6 +59,12 @@ function checkScenario(sc, problems) {
 
     for (const opt of ev.options || []) {
       if (!opt.label) at(`an option of "${ev.title}" has no label`);
+      if (ev.kind === 'predict') {
+        if (!FORECASTS.has(opt.prediction)) at(`forecast "${opt.label}" must predict low, range or high`);
+        if (opt.eat || opt.effect || opt.tempBasal || opt.danger) at(`forecast "${opt.label}" must not change anything`);
+      } else if (opt.prediction) {
+        at(`option "${opt.label}" predicts, but "${ev.title}" is not a forecast event`);
+      }
       if (opt.label && opt.label.length > 64) at(`option label too long in "${ev.title}"`);
       for (const it of opt.eat || []) {
         if (!FOOD_MAP[it.food]) at(`unknown food "${it.food}" in "${ev.title}"`);

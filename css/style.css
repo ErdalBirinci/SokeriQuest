@@ -606,10 +606,42 @@ input[type="range"]::-moz-range-thumb {
 .end-notes li::before { content: "→"; position: absolute; left: 0; color: var(--mint); font-size: 12px; }
 .end-notes li.warn::before { content: "!"; color: var(--amber); font-weight: 700; }
 .end-notes li.bad::before { content: "!"; color: var(--red); font-weight: 700; }
+
+/* debrief extras: metrics, AGP, decisions, quiz, table */
+.end-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+.end-metrics:empty { display: none; }
+.end-target { margin: 8px 0 0; font-size: 12px; font-weight: 600; color: var(--mint); }
+.end-section { margin-top: 16px; }
+.end-section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin: 0 0 8px; }
+.end-agp { height: 130px; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid var(--line); padding: 4px; }
+.end-agp svg { width: 100%; height: 100%; display: block; }
+.end-decisions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.end-decisions li { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--ink-2); }
+.end-decisions li span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.end-decisions button { flex: 0 0 auto; }
+.end-table { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.end-table table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.end-table th, .end-table td { padding: 5px 9px; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.06); font-variant-numeric: tabular-nums; }
+.end-table th { position: sticky; top: 0; background: #0d1622; color: var(--muted); font-weight: 500; }
+.end-table td.num { font-family: var(--mono); }
+.end-table tr.low td { color: #ff8a92; }
+.end-table tr.high td { color: var(--amber); }
+.quiz-q { margin-bottom: 12px; }
+.quiz-q p { margin: 0 0 6px; font-size: 12.5px; color: var(--ink); }
+.quiz-opts { display: flex; flex-direction: column; gap: 5px; }
+.quiz-opt { text-align: left; font-size: 12px; padding: 7px 10px; }
+.quiz-opt.right { border-color: rgba(62, 224, 176, 0.6); color: var(--mint); }
+.quiz-opt.wrong { border-color: rgba(255, 95, 109, 0.6); color: #ff8a92; }
+.quiz-why { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
 .end-notes li.why::before { content: "↳"; color: var(--muted); }
 .end-notes li.why { color: var(--muted); }
 .end-ghost { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
 .end-ghost::before { content: ""; display: inline-block; width: 14px; margin-right: 7px; border-top: 2px dashed var(--violet, #9b8cff); vertical-align: 3px; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
 /* ---------------- coach ---------------- */
 
@@ -644,6 +676,22 @@ input[type="range"]::-moz-range-thumb {
   transition: transform 0.16s ease;
 }
 .skip:focus, .skip:focus-visible { transform: translateY(0); }
+
+/* the debrief is the artefact a teacher prints */
+@media print {
+  .app, .bg-orbs, .skip { display: none !important; }
+  .overlay { position: static; display: block !important; background: #fff; padding: 0; }
+  .overlay:not(#overlayEnd) { display: none !important; }
+  .end-modal {
+    max-height: none; overflow: visible; box-shadow: none; border: 0;
+    background: #fff; color: #111; padding: 0;
+  }
+  .end-modal h2, .end-modal h3, .end-modal p, .end-modal li, .end-stat span, .end-stat b { color: #111 !important; }
+  .end-modal .end-ghost, .end-modal .modal-kicker { color: #555 !important; }
+  .end-chart, .end-agp { background: #0b121a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .end-modal .modal-actions, .end-section#endDecisions, .end-section#endQuiz { display: none !important; }
+  .end-section, .end-notes { break-inside: avoid; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
