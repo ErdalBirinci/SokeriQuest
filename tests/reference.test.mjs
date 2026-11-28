@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 
 import { SCENARIOS, SCENARIO_MAP } from '../js/data.js';
 import { playReferenceDay, chooseOption, referenceSummary } from '../js/reference.js';
+import { labelProblem, levelFor, MAX_LOW_MINUTES } from '../js/difficulty.js';
 
-// The same floors the audit tool prints, so a change to the model that makes
-// a scenario unwinnable fails here first.
-const FLOOR = { 1: 85, 2: 80, 3: 75, 4: 55, 5: 55 };
-const MAX_LOW_MINUTES = 120;
+// The same bands the audit tool prints: a day must be winnable *and* no easier
+// than its label says, so a model change cannot quietly turn a "hard" day into
+// a stroll without failing here first.
 
 for (const scenario of SCENARIOS) {
   test(`a careful player can survive ${scenario.id}`, () => {
@@ -17,9 +17,21 @@ for (const scenario of SCENARIOS) {
     assert.equal(r.minutes.total, scenario.duration + 1);
     assert.equal(r.minutes.severe, 0, 'no severe low in a well-played day');
     assert.ok(r.minutes.low <= MAX_LOW_MINUTES, `below-70 minutes: ${r.minutes.low}`);
-    assert.ok(r.tir >= FLOOR[scenario.difficulty], `TIR ${r.tir}% below the ${FLOOR[scenario.difficulty]}% floor`);
+    assert.equal(
+      labelProblem(scenario.difficulty, r.tir),
+      null,
+      `${scenario.id} does not match its difficulty label`,
+    );
+    assert.equal(scenario.refTir, r.tir, `${scenario.id}: refTir in js/data.js is stale`);
   });
 }
+
+test('a difficulty number is earned, not chosen', () => {
+  for (const scenario of SCENARIOS) {
+    const level = levelFor(scenario.refTir);
+    assert.equal(scenario.difficulty, level, `${scenario.id} is labelled ${scenario.difficulty} but measures ${level}`);
+  }
+});
 
 test('the reference day is deterministic', () => {
   const a = playReferenceDay(SCENARIO_MAP.firstDay);

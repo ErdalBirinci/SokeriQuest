@@ -27,9 +27,13 @@ export function chooseOption(ev) {
   if (!usable.length) return ev.options[0];
 
   if (ev.kind === 'meal') {
-    return usable.reduce(
+    // a careful player eats the meal, then doses for it — declining to a salad
+    // is not the skill this game teaches, and it would make every dinner easy
+    const real = usable.filter((o) => carbsOf(o) >= 20);
+    const pool = real.length ? real : usable;
+    return pool.reduce(
       (best, o) => (Math.abs(carbsOf(o) - 45) < Math.abs(carbsOf(best) - 45) ? o : best),
-      usable[0],
+      pool[0],
     );
   }
 
@@ -84,6 +88,9 @@ export function playReferenceDay(scenario) {
       pending = null;
       const opt = plan.get(ev.id) || chooseOption(ev);
       if (ev.kind === 'meal' && !preBolused.has(ev.id)) dose(mealDose(carbsOf(opt)));
+      // a cake at a birthday is still carbohydrate: a careful player doses for it
+      // too, a little under, because the arrival time is less predictable
+      else if (ev.kind !== 'meal' && carbsOf(opt) > 0) dose(mealDose(carbsOf(opt)) * 0.9);
       // on injections the only way to answer a sustained rise is more long-acting
       // insulin; half a day of corrections never fixes a basal that is too low
       if (scenario.basalMode === 'injection' && !basalToppedUp && ev.kind !== 'meal'
@@ -141,3 +148,4 @@ export function referenceSummary(scenario) {
     low: result.minutes.low,
   };
 }
+
