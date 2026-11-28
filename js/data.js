@@ -580,3 +580,5 @@ absorption = k₂·I + k_q·Q   (g/min)</div>
     <p>This is a teaching model, not a dosing calculator. Real glucose also depends on sleep, hormones, absorption differences, injection sites and a hundred other things.</p>
   `,
 };
+
+// şeker
