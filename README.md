@@ -25,6 +25,23 @@ npm run validate   # content check: ids, foods, effects, Turkish leftovers
 
 Node 20+ is enough. There are no dependencies to install.
 
+### Being told when it breaks
+
+A red run is no use if nobody sees it. The workflow's `Notify` job keeps one issue open
+while `main` is red: the first failure opens **"Checks are failing on main"**, assigned to
+the repository owner, with the commit, the per-check results and a link to the run; later
+failures are added as comments to that same issue, and the next green run closes it. No
+setup, no secret, and it survives you not looking at the Actions tab.
+
+If you want the failure to reach somewhere outside GitHub, add a repository secret named
+`NOTIFY_WEBHOOK_URL` (Settings → Secrets and variables → Actions → New repository
+secret) pointing at an incoming webhook — Slack, Discord, a Teams connector, ntfy, or
+your own endpoint. On a red run the `Notify` job POSTs a small JSON body with a `text`
+field (also duplicated as `content` for Discord) and the run URL. Without the secret that
+step is skipped, and the issue is the only channel.
+
+### Checks
+
 Those three commands also run in GitHub Actions on every push to `main`
 (`.github/workflows/checks.yml`), and `main` is protected by a repository ruleset that
 requires the `Test, validate, audit` check to pass: a direct push is refused and a pull
