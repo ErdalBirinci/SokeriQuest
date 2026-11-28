@@ -6,7 +6,9 @@ A browser simulation of one day with type 1 diabetes. You wake up, eat, dose, wo
 train, get ill or eat out — and the glucose line shows exactly how each decision
 landed. No accounts, no backend, no tracking: an HTML page and a physiology model.
 
-**[index.html](index.html)** is the landing page, **[game.html](game.html)** is the game.
+**[index.html](index.html)** is the landing page, **[game.html](game.html)** is the game,
+**[trainer.html](trainer.html)** is a five-plate carb counting drill, and
+**[accuracy.html](accuracy.html)** says exactly what the model does and does not claim.
 
 ## Run it
 
@@ -20,10 +22,14 @@ work. Any static server is fine; `serve.mjs` is a 40-line one with no dependenci
 ```bash
 npm test           # physiology + engine + debrief tests (node --test)
 npm run audit      # is every scenario winnable and safe when played carefully?
-npm run validate   # content check: ids, foods, effects, Turkish leftovers
+npm run validate   # content check: ids, foods, effects, language
+npm run e2e        # Playwright smoke test: do the four pages actually boot?
+npm run new:scenario -- myDay   # scaffold a scenario (add --write to insert it)
 ```
 
-Node 20+ is enough. There are no dependencies to install.
+Node 20+ is enough to run the site: the app has no dependencies at all. The browser
+test needs the one dev dependency, `@playwright/test` (`npm install`, then
+`npx playwright install chromium` once).
 
 ### Being told when it breaks
 
@@ -42,17 +48,22 @@ step is skipped, and the issue is the only channel.
 
 ### Checks
 
-Those three commands also run in GitHub Actions on every push to `main`
+Those commands also run in GitHub Actions on every push to `main`
 (`.github/workflows/checks.yml`), and `main` is protected by a repository ruleset that
 requires the `Test, validate, audit` check to pass: a direct push is refused and a pull
-request cannot merge while the run is red. The run summary says which of the three
-failed. Pages therefore only ever serves a merge that was green.
+request cannot merge while the run is red. The run summary — and the failure issue — says
+which step failed, including the browser smoke test. Pages therefore only ever serves a
+merge that was green.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the short version of how to change something
+here.
 
 ## What is simulated
 
-Six scenarios, each one day long (1440 simulated minutes), each with a different
-lesson: the first day, a late fatty dinner, a stressful workday, a sick day, a
-training day, a restaurant night.
+Ten scenarios, each one day long (1440 simulated minutes), each with a different
+lesson: the first day, a late fatty dinner, a stressful workday, a sick day, a training
+day, a restaurant night, a dawn rise with no food involved, a night out with alcohol, a
+slow stomach (gastroparesis), and a night shift.
 
 The model (`js/model.js`, documented in [MODEL.md](MODEL.md)) tracks:
 
@@ -81,21 +92,60 @@ The end screen does three things beyond a score:
   out of severe lows and clear its difficulty's time-in-range floor, or `npm run audit`
   fails. A scenario nobody can win is a bug.
 
+The rest of the end screen is built for the second question, not the first:
+
+- **Clinical metrics.** Time in range, time below 70, coefficient of variation and an
+  estimated A1c (GMI), each compared with the published targets rather than with a mood.
+  See `js/metrics.js`; the targets and their sources are on `accuracy.html`.
+- **An AGP band.** The last fourteen days you played are kept in this browser and drawn
+  as a 30-minute percentile band, the way a clinic reviews patterns (`js/agp.js`).
+- **What if.** Any decision in the day can be changed and replayed. The day is
+  deterministic, so the alternative line is not an estimate — it is the same engine with
+  one decision different (`js/counterfactual.js`).
+- **Forecasts.** Some scenarios ask you to call the next two hours before the CGM
+  answers. The forecast is scored at the end, next to what actually happened.
+- **A readings table.** Every 30 minutes of the day as numbers, behind a toggle, for
+  anyone who reads better without a chart (`#endTable`).
+- **Print.** The debrief prints to one page of paper with the chart, the metrics and the
+  decisions, which is what a classroom actually needs.
+
+## A classroom, not just a game
+
+- `game.html?target=80` opens the game with a time-in-range challenge: hit the number or
+  the day does not count. Share the link with a class and everyone plays the same bar.
+- The end screen prints, so a debrief can be handed in.
+- `trainer.html` isolates carb counting: five fixed plates, the error in grams and in
+  insulin units, so estimates can be compared across a room.
+- `accuracy.html` is safe to hand to a sceptical teacher: what is cited, what is
+  simplified, what the model refuses to claim.
+
 ## Structure
 
 ```
 index.html          landing page
 game.html           the simulation
-css/style.css       all styling
+trainer.html        carb counting drill
+accuracy.html       what the model takes from data, and what it simplifies
+css/style.css       game styling
+css/landing.css     landing and accuracy styling
 js/main.js          entry point + frame loop
-js/game.js          state, time, scoring, action log
+js/game.js          state, time, scoring, action log, forecasts, action replay
 js/model.js         the physiology
 js/data.js          foods, scenarios, info copy
 js/ui.js            DOM wiring, modals, debrief
 js/chart.js         SVG glucose chart, bolus curve, day summary
+js/metrics.js       TIR, time below range, CV, GMI, post-peak rise
+js/agp.js           the 14-day ambulatory glucose profile
+js/history.js       the days kept in localStorage
+js/counterfactual.js  one decision changed, the day replayed
+js/quiz.js          the questions the debrief asks
+js/trainer.js       the carb counting drill
 js/review.js        why a low happened
 js/reference.js     well-played day + winnability
 tools/audit.mjs     scenario audit
+tools/validate.mjs  content and language checks
+tools/new-scenario.mjs  scenario scaffolding
+e2e/                Playwright smoke test
 tests/              node --test suites
 MODEL.md            equations, constants, calibration notes
 ```

@@ -1,0 +1,61 @@
+name: Bug report
+description: Something in the game, the debrief or the trainer is broken or wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Two things make a bug fixable in minutes instead of hours:
+        a link that reproduces it and what you expected instead.
+
+        A share link from the end screen (**Share this day**) contains the scenario and
+        every choice you made — paste it here when the problem happens during a day.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, in one or two sentences.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open game.html
+        2. Pick "Night Shift"
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: share-link
+    attributes:
+      label: Share link (if the day is involved)
+      placeholder: https://erdalbirinci.github.io/SokeriQuest/game.html?d=...
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options:
+        - A day in the game
+        - The debrief or score
+        - Chart or readings table
+        - Carb counting trainer
+        - Landing page or accuracy page
+        - Accessibility (keyboard, screen reader, phone)
+        - Something else
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Browser and device
+      placeholder: Firefox 128 on Windows 11, iPhone Safari, ...
+    validations:
+      required: true

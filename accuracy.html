@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How real is it? — SokeriQuest</title>
+<meta name="description" content="What the SokeriQuest simulation takes from published clinical data, what it simplifies, and what it deliberately does not model." />
+<link rel="stylesheet" href="css/landing.css" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#f6f4ef" />
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="./index.html">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span class="brand-name">SokeriQuest</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="accuracy.html" aria-current="page">How real</a>
+      <a href="trainer.html">Carb drill</a>
+      <a href="game.html">Play</a>
+    </nav>
+    <a class="btn btn-dark btn-sm" href="game.html">Play the demo <span class="arr">→</span></a>
+  </div>
+</header>
+
+<main>
+  <section class="section">
+    <div class="shell">
+      <div class="section-head">
+        <p class="eyebrow"><span class="dot"></span>Honesty</p>
+        <h2>How real is this?</h2>
+        <p class="body-lg narrow">
+          A teaching model is only useful if you know where it stops. Everything below is either
+          traceable to published clinical data, or clearly flagged as a simplification we chose.
+          Nothing here is a dosing tool.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="shell">
+      <h3 class="acc-h">Where the numbers come from</h3>
+      <p class="body-lg narrow acc-lead">
+        The engine's shape (an action curve for insulin, two absorption compartments for carbs,
+        a glucose balance) follows the standard teaching models of glucose–insulin dynamics.
+        The constants that matter for the lessons are taken from published values.
+      </p>
+      <div class="acc-table-wrap">
+        <table class="acc-table">
+          <thead>
+            <tr><th>What the sim does</th><th>Value used</th><th>Source</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Rapid-acting insulin timing</td>
+              <td>Onset ≈ 15 min, peak ≈ 70–80 min, duration ≈ 5 h</td>
+              <td>Insulin pharmacology tables (Endotext; Merck Manual): aspart onset ~21 min, peak 1–3 h, duration ~5 h; lispro/aspart/glulisine peak 45–75 min, 3–5 h.</td>
+            </tr>
+            <tr>
+              <td>Long-acting (glargine) basal</td>
+              <td>Flat profile, ~24 h</td>
+              <td>Same pharmacology tables: glargine peak "none", duration ~24 h.</td>
+            </tr>
+            <tr>
+              <td>Bolus before the meal</td>
+              <td>Pre-meal dosing beats dosing after the first bite; the sim punishes late dosing</td>
+              <td>ISPAD 2022 nutritional guidelines: a bolus 15–20 min before eating improves postprandial glucose.</td>
+            </tr>
+            <tr>
+              <td>Carb counting and dose per gram</td>
+              <td>Each scenario has an insulin-to-carb ratio (1 U per 10–14 g) and a 500-rule-consistent profile</td>
+              <td>ISPAD 2022: matching insulin to carbohydrate improves glycemia; the 500-rule gives the starting ratio (500 ÷ total daily dose).</td>
+            </tr>
+            <tr>
+              <td>Fat and protein slow absorption</td>
+              <td>Fat lowers gastric emptying, producing a second late peak (the "pizza effect")</td>
+              <td>ISPAD 2022: high-fat, high-protein meals need a split bolus, typically 60/40 or 70/30 over about 3 h.</td>
+            </tr>
+            <tr>
+              <td>The clinical metrics in the debrief</td>
+              <td>Time in range 70–180, time below 70 and below 54, time above 250, CV, GMI</td>
+              <td>International Consensus on Time in Range (Battelino 2019) and ADA Standards of Care 2026 §6.</td>
+            </tr>
+            <tr>
+              <td>Targets shown next to your day</td>
+              <td>TIR &gt; 70%, TBR &lt; 4%, TBR &lt; 54 mg/dL &lt; 1%, TAR &gt; 250 &lt; 5%, CV ≤ 36%</td>
+              <td>ADA Standards of Care 2026 §6; Battelino 2019.</td>
+            </tr>
+            <tr>
+              <td>Estimated A1c</td>
+              <td>GMI (%) = 3.31 + 0.02392 × mean glucose (mg/dL)</td>
+              <td>Bergenstal et al., <i>Diabetes Care</i> 2018 (GMI), derived from CGM mean glucose.</td>
+            </tr>
+            <tr>
+              <td>The 14-day AGP band</td>
+              <td>Up to 14 days kept in this browser, 30-minute buckets, 10–90th percentile band</td>
+              <td>The 14-day window follows the consensus recommendation for CGM pattern review.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="shell">
+      <h3 class="acc-h">What is simplified — on purpose</h3>
+      <p class="body-lg narrow acc-lead">
+        These are not bugs. They are the price of a model that runs in a browser and stays
+        teachable. Each one is a place where the real world is messier than the game.
+      </p>
+      <ul class="acc-list">
+        <li><b>One glucose compartment.</b> Real glucose is measured in interstitial fluid, lags blood by minutes, and a sensor has its own delay. The CGM here reads the model's true value.</li>
+        <li><b>Fixed insulin sensitivity and carb ratio.</b> In reality both change with time of day, exercise, illness, injection site and hormones. Each scenario picks one pair and keeps it.</li>
+        <li><b>Fat and protein only slow carbs.</b> They do not add glucose on their own, which in reality they eventually do — that is why a real pizza can still surprise you four hours later.</li>
+        <li><b>No ketones.</b> Very high glucose and illness do not produce ketoacidosis in the model. A 350 in the game is a number; in life it can be an emergency.</li>
+        <li><b>Simplified counter-regulation.</b> Below 72 mg/dL the liver adds glucose at a fixed rate. There is no adrenaline response, no glucagon kit, no rebound high afterwards.</li>
+        <li><b>Scenario effects are plausible, not fitted.</b> The size of the dawn rise, the alcohol effect on liver output, the delay of a slow stomach, stress and illness are chosen to teach the mechanism. They are not regression fits to trial data.</li>
+        <li><b>The score is ours.</b> Time in range 60%, avoiding lows 15%, avoiding very high 15%, not stacking insulin 10%. The weights are a teaching choice; the metrics they use are clinical.</li>
+        <li><b>Nothing random.</b> Same choices, same curve, every time. Real days are not that kind — but a lesson you cannot repeat is hard to learn from, and a replay is impossible without determinism.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="shell">
+      <h3 class="acc-h">What it is not</h3>
+      <div class="acc-callout">
+        <p><b>Not a medical device and not a dosing calculator.</b> Do not use a number from this page, this game, or the trainer to decide an insulin dose. Dosing depends on your own ratios, your own history and your own clinical team.</p>
+        <p><b>Not a prediction of your day.</b> A good score here means you understood the mechanism. It says nothing about how your body behaves.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="shell">
+      <h3 class="acc-h">Check it yourself</h3>
+      <p class="body-lg narrow acc-lead">
+        The model is small enough to read and the repository ships the checks we run on every change.
+      </p>
+      <ul class="acc-list acc-list-code">
+        <li><code>npm test</code> — model invariants: insulin action integrates to one, IOB never negative, carbs are conserved, one unit lowers glucose by roughly the sensitivity factor.</li>
+        <li><code>npm run audit</code> — a reference player plays every scenario; a scenario that cannot be won, or that produces a severe low for a careful player, fails the build.</li>
+        <li><code>npm run validate</code> — content rules: every scenario has a shape, every food is reachable, no leftover placeholder text.</li>
+        <li><code>MODEL.md</code> — the equations, in order, with the reasoning behind each term.</li>
+      </ul>
+      <p class="acc-links">
+        <a class="btn btn-dark" href="game.html">Play a day <span class="arr">→</span></a>
+        <a class="btn btn-ghost" href="https://github.com/ErdalBirinci/SokeriQuest">Read the source</a>
+      </p>
+    </div>
+  </section>
+
+  <section class="section section-tight">
+    <div class="shell">
+      <h3 class="acc-h">References</h3>
+      <ol class="acc-refs">
+        <li>Battelino T, et al. <i>Clinical Targets for Continuous Glucose Monitoring Data Interpretation: Recommendations From the International Consensus on Time in Range.</i> Diabetes Care 2019;42(8):1593–1603. <a href="https://diabetesjournals.org/care/article/42/8/1593/36184/Clinical-Targets-for-Continuous-Glucose">diabetesjournals.org</a></li>
+        <li>American Diabetes Association. <i>6. Glycemic Goals, Hypoglycemia, and Hyperglycemic Crises: Standards of Care in Diabetes—2026.</i> Diabetes Care 2026;49(Suppl 1):S132. <a href="https://diabetesjournals.org/care/article/49/Supplement_1/S132/163927/6-Glycemic-Goals-Hypoglycemia-and-Hyperglycemic">diabetesjournals.org</a></li>
+        <li>Bergenstal RM, et al. <i>Glucose Management Indicator (GMI): A New Term for Estimating A1C From Continuous Glucose Monitoring.</i> Diabetes Care 2018;41(11):2275–2280. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC6196826/">PMC6196826</a></li>
+        <li>Annan SF, et al. <i>ISPAD Clinical Practice Consensus Guidelines 2022: Nutritional management in children and adolescents with diabetes.</i> Pediatric Diabetes 2022;23(8). <a href="https://onlinelibrary.wiley.com/doi/10.1111/pedi.13429">doi:10.1111/pedi.13429</a></li>
+        <li>Cengiz E, et al. <i>ISPAD Clinical Practice Consensus Guidelines 2022: Insulin treatment in children and adolescents with diabetes.</i> Pediatric Diabetes 2022;23(8):1277–1296.</li>
+        <li>Feingold KR, et al. <i>Insulin: Pharmacology, Therapeutic Regimens and Principles of Intensive Insulin Therapy.</i> Endotext, NCBI Bookshelf. <a href="https://www.ncbi.nlm.nih.gov/books/NBK278938">NBK278938</a></li>
+        <li>Merck Manual Professional. <i>Onset, Peak, and Duration of Action of Human Insulin Preparations.</i> <a href="https://www.merckmanuals.com/professional/multimedia/table/onset-peak-and-duration-of-action-of-human-insulin-preparations">merckmanuals.com</a></li>
+      </ol>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="shell footer-inner">
+    <div class="footer-brand">
+      <b>SokeriQuest</b>
+      <span>A glucose simulation for learning.</span>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="index.html">Home</a>
+      <a href="game.html">Play</a>
+      <a href="trainer.html">Carb drill</a>
+    </nav>
+  </div>
+  <div class="shell footer-fine">
+    <p>Educational use only. Not a medical device and not a substitute for individual medical advice.</p>
+    <p>Built with plain HTML, CSS and JavaScript.</p>
+  </div>
+</footer>
+</body>
+</html>

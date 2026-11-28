@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the model first
+    url: https://erdalbirinci.github.io/SokeriQuest/accuracy.html
+    about: What the simulation takes from published data, and what it simplifies on purpose.
+  - name: Contribution guide
+    url: https://github.com/ErdalBirinci/SokeriQuest/blob/main/CONTRIBUTING.md
+    about: How to run the checks, add a scenario or add a food.

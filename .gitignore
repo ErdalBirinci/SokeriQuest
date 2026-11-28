@@ -10,8 +10,14 @@ desktop.ini
 .vscode/
 .idea/
 
-# dependencies and logs (the project itself has none)
+# dependencies and logs (the app itself has none; Playwright is the one dev tool)
 node_modules/
 *.log
 .env
 .env.local
+
+# browser test output
+test-results/
+playwright-report/
+.playwright/
+blob-report/

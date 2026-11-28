@@ -8,7 +8,12 @@
     "start": "node serve.mjs",
     "test": "node --test",
     "audit": "node tools/audit.mjs",
-    "validate": "node tools/validate.mjs"
+    "validate": "node tools/validate.mjs",
+    "e2e": "playwright test",
+    "new:scenario": "node tools/new-scenario.mjs"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
 }
