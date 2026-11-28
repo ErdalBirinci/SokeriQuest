@@ -56,6 +56,7 @@ export function playReferenceDay(scenario) {
   const plan = new Map(game.events.map((e) => [e.id, chooseOption(e)]));
   const preBolused = new Set();
   let basalToppedUp = false;
+  let lastRescue = -999;
 
   let pending = null;
   game.on('event', (ev) => { pending = ev; });
@@ -100,6 +101,11 @@ export function playReferenceDay(scenario) {
     if (soon && soon.kind === 'meal') {
       dose(mealDose(carbsOf(plan.get(soon.id) || chooseOption(soon))));
       preBolused.add(soon.id);
+    } else if (t % 5 === 0 && game.state.g < 80 && cob(game.state) < 6
+      && t - lastRescue > 45 && glucoseRate(game.state, game.profile) < 0.2) {
+      // a careful player treats a low instead of watching it reach 54
+      game.eat([{ food: 'glukozTablet' }]);
+      lastRescue = t;
     } else if (t % 20 === 0 && game.state.g > 170 && iob(game.state) < 0.6 && cob(game.state) < 12
       && glucoseRate(game.state, game.profile) > -0.3) {
       // correct towards 150, and only when nothing else is still arriving

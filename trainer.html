@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Carb counting drill — SokeriQuest</title>
+<meta name="description" content="Five plates, five estimates. Practise counting carbohydrates and see how far off a guess is in grams and in insulin units." />
+<link rel="stylesheet" href="css/style.css" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#070c13" />
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div class="trainer-wrap">
+  <header class="topbar">
+    <a class="brand" href="./index.html" title="Back to home">
+      <div class="brand-mark"><span></span></div>
+      <div class="brand-text"><strong>SokeriQuest</strong><span>carb counting</span></div>
+    </a>
+    <div class="controls">
+      <a class="icon-btn wide" href="game.html">Play a day</a>
+    </div>
+  </header>
+
+  <main class="panel trainer-panel">
+    <div class="panel-head">
+      <span>Carb counting drill</span>
+      <span class="count" id="roundLabel">Round 1 / 5</span>
+    </div>
+    <p class="modal-sub">How many grams of carbohydrate are on this plate? Commit to an estimate before you check — the error is the lesson.</p>
+
+    <ul class="plate" id="plate"></ul>
+
+    <form class="trainer-input" id="guessForm">
+      <label for="guess">Your estimate</label>
+      <input id="guess" name="guess" type="number" min="0" max="400" step="1" inputmode="numeric" autocomplete="off" required />
+      <span class="unit">g</span>
+      <button class="btn primary" type="submit" id="check">Check</button>
+    </form>
+
+    <div class="trainer-feedback" id="feedback" role="status" aria-live="polite"></div>
+
+    <div class="modal-actions">
+      <button class="btn primary" id="next" hidden>Next plate</button>
+      <button class="btn primary" id="again" hidden>Play again</button>
+    </div>
+  </main>
+
+  <p class="disclaimer">A training toy, not a dosing tool. Portions are fixed so a class can compare estimates on the same five plates.</p>
+</div>
+
+<script type="module" src="js/trainer.js"></script>
+<script type="module" src="js/pwa.js"></script>
+</body>
+</html>

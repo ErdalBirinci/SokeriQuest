@@ -2,12 +2,13 @@
    everything else is cache-first because the assets are content-stable. */
 
 // bump on release: the cache name is the version
-const CACHE = 'sokeriquest-v2';
+const CACHE = 'sokeriquest-v3';
 
 const SHELL = [
   './',
   './index.html',
   './game.html',
+  './trainer.html',
   './css/style.css',
   './css/landing.css',
   './manifest.webmanifest',
@@ -26,6 +27,7 @@ const SHELL = [
   './js/agp.js',
   './js/quiz.js',
   './js/counterfactual.js',
+  './js/trainer.js',
   './js/pwa.js',
   './js/landing.js',
 ];
