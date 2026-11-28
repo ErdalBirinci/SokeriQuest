@@ -74,6 +74,7 @@ export class UI {
     // a challenge link carries a time-in-range target with it
     const target = Number(new URLSearchParams(location.search).get('target')) || 0;
     this.target = target;
+    if (target) $('targetInput').value = String(target);
 
     // a shared day replays itself and opens its own debrief
     const shared = readDay(location.search);
@@ -89,6 +90,35 @@ export class UI {
     // deep link: game.html?scenario=lateDinner
     const wanted = new URLSearchParams(location.search).get('scenario');
     if (wanted && SCENARIOS.some((s) => s.id === wanted)) this.openIntro(wanted);
+  }
+
+  /** Builds the link a class plays against: same page, one number attached. */
+  copyChallenge() {
+    const note = $('challengeNote');
+    const target = Math.round(Number($('targetInput').value));
+    note.style.color = '';
+    if (!Number.isFinite(target) || target < 50 || target > 100) {
+      note.style.color = 'var(--amber)';
+      note.textContent = 'Choose a target between 50 and 100%.';
+      return;
+    }
+    const url = `${location.origin}${location.pathname}?target=${target}`;
+    const done = () => { note.textContent = `Copied — this link asks for ${target}% in range.`; };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(url).then(done).catch(() => this.offerChallengeUrl(note, url));
+    } else {
+      this.offerChallengeUrl(note, url);
+    }
+  }
+
+  /** Clipboard blocked (http, permissions): show the link so it can be copied by hand. */
+  offerChallengeUrl(note, url) {
+    const a = document.createElement('a');
+    a.href = url;
+    a.className = 'back-link';
+    a.textContent = url;
+    note.textContent = 'Copy this link: ';
+    note.append(a);
   }
 
   /* ==================== setup ==================== */
@@ -281,6 +311,9 @@ export class UI {
       if (b) this.runWhatIf(Number(b.dataset.alt));
     });
     $('whatIfBack').addEventListener('click', () => close('overlayWhatIf'));
+
+    // a teacher needs to hand out the target, not just follow one
+    $('copyChallenge').addEventListener('click', () => this.copyChallenge());
 
     // end
     $('endRetry').addEventListener('click', () => {
