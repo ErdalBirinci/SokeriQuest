@@ -337,6 +337,10 @@ export class Game {
       sickDay: 'Infection increases insulin needs. Stopping basal lets glucose run away; fluids, frequent checks and extra doses are the answer.',
       trainingDay: 'Exercise makes insulin work better, and the effect lasts 12–24 hours. The night low after training is the most commonly missed risk.',
       restaurantNight: 'Fat plus carbs produces two waves. Plan for a single peak and you will miss the second one.',
+      dawn: 'The dawn rise is the liver responding to morning hormones, not a mistake. Correct it early and small, or let breakfast carry it.',
+      nightOut: 'Alcohol switches the liver off for hours. The low arrives after you stop paying attention, which is why the bed check matters more than the last drink.',
+      slowStomach: 'When the stomach is slow, the dose has to be split: some up front, some when the food actually arrives. One large dose cannot cover both ends.',
+      shiftWork: 'The clock moved but the body did not. Night-shift glucose is hardest in the hours that used to be sleep.',
     };
     if (tail[this.scenario.id]) notes.push({ kind: 'note', text: tail[this.scenario.id] });
 

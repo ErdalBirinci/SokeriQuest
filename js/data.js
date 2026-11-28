@@ -524,6 +524,289 @@ export const SCENARIOS = [
       },
     ],
   },
+
+  {
+    id: 'dawn',
+    title: 'Dawn',
+    subtitle: 'Hormones',
+    icon: '🌄',
+    difficulty: 3,
+    tag: 'Hormones',
+    blurb: 'You wake at 05:00 to 104 and a line that is already climbing. No food is involved.',
+    startMin: 5 * 60,
+    duration: 1440,
+    rapid: 'aspart',
+    basalMode: 'injection',
+    profile: { weight: 68, isf: 48, icr: 12, basalRate: 0.6, startGlucose: 104, egpBaseline: 0.5 },
+    startEffects: [{ type: 'egp', value: 0.2, dur: 240, label: 'Dawn hormones' }],
+    goals: [...baseRules, 'Notice the rise early and do not over-correct it.'],
+    intro: 'It is 05:00 and you have eaten nothing since yesterday. Growth hormone, cortisol and glucagon are released overnight and tell the liver to make glucose. The injection you took last night is still working, but not quite enough. This rise is not a mistake you made — it is the body preparing to wake up.',
+    events: [
+      {
+        at: 30, kind: 'moment', title: 'Climbing before breakfast',
+        text: 'The CGM reads 118 and the arrow is angled up. You have not eaten. There is half an hour before breakfast.',
+        hint: 'A dawn rise that starts without food is usually handled with a small correction or a short walk, not with a large dose that will still be working at breakfast.',
+        options: [
+          { label: 'A short walk before breakfast', detail: '10 minutes · gentle dip', effect: { type: 'exercise', value: 0.25, dur: 25, label: 'Morning walk' } },
+          { label: 'Wait and watch the trend', detail: 'No activity · the rise may continue', skip: true },
+        ],
+      },
+      {
+        at: 150, kind: 'meal', title: 'Breakfast',
+        text: '07:30. The rise has mostly passed. Whole-wheat toast or a bagel before work?',
+        hint: 'If the dawn rise is still active, a correction stacked on top of the breakfast dose will land hours later.',
+        options: [
+          { label: 'Whole-wheat toast and cheese', detail: '26 g carbs · slow', eat: [{ food: 'tamBugday', n: 2 }, { food: 'kahvaltiTabagi' }] },
+          { label: 'Sesame bagel and tea', detail: '48 g carbs · fast', eat: [{ food: 'simit' }, { food: 'cay' }] },
+          { label: 'Yogurt and nuts', detail: '14 g carbs · low', eat: [{ food: 'yogurt' }, { food: 'kuruyemis' }] },
+        ],
+      },
+      {
+        at: 420, kind: 'meal', title: 'Lunch',
+        text: 'Noon. Lentil soup, bread and a salad — the usual desk lunch.',
+        options: [
+          { label: 'Lentil soup, bread, salad', detail: '35 g carbs · low GI', eat: [{ food: 'mercimek' }, { food: 'beyazEkmek' }, { food: 'tavukSalata' }] },
+          { label: 'Bulgur and chicken', detail: '44 g carbs · slower', eat: [{ food: 'bulgur' }, { food: 'tavukSalata' }] },
+          { label: 'Chicken salad only', detail: '6 g carbs', eat: [{ food: 'tavukSalata' }] },
+        ],
+      },
+      {
+        at: 780, kind: 'moment', title: 'The afternoon dip',
+        text: '18:00. The morning dose is long finished and glucose is drifting down faster than usual.',
+        hint: 'Late-afternoon dips are common when a morning correction is still echoing. Fifteen grams of fast carbs now is cheaper than an evening of chasing lows.',
+        options: [
+          { label: 'Fruit and a few nuts', detail: '26 g carbs · steady', eat: [{ food: 'elma' }, { food: 'kuruyemis' }] },
+          { label: 'Glucose tablets', detail: '12 g carbs · fast', eat: [{ food: 'glukozTablet' }] },
+          { label: 'Nothing, wait for dinner', detail: 'Risk of a low before dinner', skip: true },
+        ],
+      },
+      {
+        at: 960, kind: 'meal', title: 'Dinner',
+        text: '21:00. Pasta with chicken, then an early night.',
+        options: [
+          { label: 'Pasta and chicken', detail: '48 g carbs', eat: [{ food: 'makarna' }, { food: 'tavukSalata' }] },
+          { label: 'Lentil soup and yogurt', detail: '28 g carbs · gentle', eat: [{ food: 'mercimek' }, { food: 'yogurt' }] },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: 'nightOut',
+    title: 'Night Out',
+    subtitle: 'Alcohol',
+    icon: '🍻',
+    difficulty: 4,
+    tag: 'Alcohol',
+    blurb: 'Dinner and drinks with friends. Alcohol stops the liver releasing glucose while you sleep.',
+    startMin: 18 * 60,
+    duration: 1440,
+    rapid: 'lispro',
+    basalMode: 'pump',
+    profile: { weight: 78, isf: 50, icr: 12, basalRate: 0.8, startGlucose: 126, egpBaseline: 0.55 },
+    goals: [...baseRules, 'Go to bed with a plan for the night, not just a number.'],
+    intro: 'It is 18:00 and you are meeting friends. Two things will happen tonight: a fatty dinner arrives late, and alcohol quietly switches off the liver glucose you rely on overnight. Insulin keeps working either way. The low that follows a night out usually arrives at 02:00, hours after the last drink.',
+    events: [
+      {
+        at: 75, kind: 'meal', title: 'Dinner out',
+        text: 'The table orders pizza and a shared salad. You are hungry before the drinks arrive.',
+        hint: 'Fat delays the carbs by hours. Dosing for the whole pizza up front leaves insulin waiting with nothing to cover late.',
+        options: [
+          { label: 'Two slices and salad', detail: '58 g carbs · fatty', eat: [{ food: 'pizza' }, { food: 'tavukSalata' }] },
+          { label: 'Grilled chicken and bulgur', detail: '44 g carbs · balanced', eat: [{ food: 'tavukSalata' }, { food: 'bulgur' }] },
+          { label: 'Salad and soup', detail: '26 g carbs · light', eat: [{ food: 'mercimek' }, { food: 'tavukSalata' }] },
+        ],
+      },
+      {
+        at: 180, kind: 'moment', title: 'Another round?',
+        text: 'The glasses are empty. Everyone is ordering. You have insulin on board from dinner.',
+        hint: 'Alcohol blocks hepatic glucose output for hours. With active insulin and no liver supply, the line drops while you sleep — and a pump keeps delivering.',
+        options: [
+          { label: 'Sparkling water this round', detail: 'No alcohol · the safe choice', skip: true },
+          { label: 'One beer', detail: 'Liver output down for ~5 h', effect: { type: 'egp', value: -0.1, dur: 300, label: 'Alcohol' } },
+          { label: 'Two beers and a dessert', detail: 'Sugar now, a low later', effect: { type: 'egp', value: -0.16, dur: 360, label: 'Alcohol' }, eat: [{ food: 'baklava' }] },
+        ],
+      },
+      {
+        at: 330, kind: 'moment', title: 'Walking home',
+        text: '23:30. It is a twenty-minute walk and the night air is cold.',
+        hint: 'Walking home after a meal and a drink adds muscle uptake to a liver that is already quiet.',
+        options: [
+          { label: 'Walk home', detail: '20 minutes · extra uptake', effect: { type: 'exercise', value: 0.35, dur: 25, label: 'Walk home' } },
+          { label: 'Take a taxi', detail: 'No extra activity', skip: true },
+        ],
+      },
+      {
+        at: 450, kind: 'moment', title: 'Before bed',
+        text: '01:00. You are home and tired. The CGM reads 132 and is drifting down slowly.',
+        hint: 'Bed is the last checkpoint. Going to bed on a falling line, with alcohol on board, is how a night low happens.',
+        options: [
+          { label: 'Slow carbs before sleep', detail: 'Milk and bread · 25 g', eat: [{ food: 'sut' }, { food: 'beyazEkmek' }] },
+          { label: 'Set a 03:00 alarm and sleep', detail: 'Check in two hours', skip: true },
+          { label: 'Nothing, straight to bed', detail: 'The fall continues', skip: true },
+        ],
+      },
+      {
+        at: 540, kind: 'moment', title: '03:00 — sweaty and shaking',
+        text: 'You wake up clammy, heart racing. The CGM reads 58 with a double arrow down.',
+        hint: 'This is the night low the whole evening was building towards. Fast carbs first, then think about why.',
+        options: [
+          { label: 'Glucose tablets, then recheck', detail: '12 g fast carbs', eat: [{ food: 'glukozTablet' }, { food: 'glukozTablet' }] },
+          { label: 'Juice and stay awake', detail: '16 g fast carbs', eat: [{ food: 'meyveSuyu' }, { food: 'kesmeSeker' }] },
+          { label: 'Turn over and sleep', detail: 'The low goes untreated', danger: true },
+        ],
+      },
+      {
+        at: 780, kind: 'meal', title: 'Late breakfast',
+        text: '11:00. A slow start, and you are hungry after a broken night.',
+        options: [
+          { label: 'Eggs, cheese and toast', detail: '23 g carbs', eat: [{ food: 'kahvaltiTabagi' }, { food: 'beyazEkmek' }] },
+          { label: 'Yogurt, fruit and coffee', detail: '35 g carbs', eat: [{ food: 'yogurt' }, { food: 'muz' }] },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: 'slowStomach',
+    title: 'Slow Stomach',
+    subtitle: 'Gastroparesis',
+    icon: '🐌',
+    difficulty: 5,
+    tag: 'Digestion',
+    blurb: 'Food arrives hours late. The dose peaks before the meal does, then the meal outlasts the dose.',
+    startMin: 7 * 60,
+    duration: 1440,
+    rapid: 'aspart',
+    basalMode: 'pump',
+    profile: { weight: 62, isf: 55, icr: 14, basalRate: 0.55, startGlucose: 118, egpBaseline: 0.5 },
+    goals: [...baseRules, 'Expect the rise late, and keep glucose from swinging both ways.'],
+    intro: 'Nerve damage from years of diabetes can slow the stomach down. Food sits there and arrives in the blood two, three, even four hours later. A normal pre-meal bolus now peaks before the food does: you dip first, then climb for hours. Today you have three meals and one rule — the dose has to keep up with the stomach, not with the clock.',
+    events: [
+      {
+        at: 60, kind: 'meal', title: 'A careful breakfast',
+        text: '08:00. You keep breakfast small because you know how it sits.',
+        hint: 'With a slow stomach, a smaller dose given closer to the meal beats a large dose given early.',
+        options: [
+          { label: 'Toast and yogurt', detail: '21 g carbs · small', eat: [{ food: 'tamBugday' }, { food: 'yogurt' }] },
+          { label: 'Full breakfast plate', detail: '10 g carbs · mostly fat and protein', eat: [{ food: 'kahvaltiTabagi' }] },
+          { label: 'Skip breakfast', detail: '0 g carbs', skip: true },
+        ],
+      },
+      {
+        at: 240, kind: 'moment', title: 'Full and flat',
+        text: '11:00. You still feel full from breakfast and the CGM has barely moved.',
+        hint: 'A flat line after eating does not mean the food is gone. It means it has not arrived yet.',
+        options: [
+          { label: 'Wait, no extra insulin', detail: 'Let the meal arrive', skip: true },
+          { label: 'A small correction now', detail: 'Treat the quiet line', skip: true },
+        ],
+      },
+      {
+        at: 360, kind: 'meal', title: 'Lunch, three hours late',
+        text: '13:00. You are finally hungry. Pasta with a creamy sauce — heavy, like everything today.',
+        hint: 'High-fat meals can arrive four hours later. One bolus cannot cover both the front and the tail.',
+        options: [
+          { label: 'Pasta with cream sauce', detail: '42 g carbs · very fatty', eat: [{ food: 'makarna' }] },
+          { label: 'Rice and chicken', detail: '51 g carbs', eat: [{ food: 'pilav' }, { food: 'tavukSalata' }] },
+          { label: 'Soup and bread', detail: '35 g carbs · lower fat', eat: [{ food: 'mercimek' }, { food: 'beyazEkmek' }] },
+        ],
+      },
+      {
+        at: 540, kind: 'moment', title: 'Nausea at 16:00',
+        text: 'The lunch is still sitting there. You feel sick and the CGM is climbing through 220.',
+        hint: 'Nausea plus a late rise is the classic gastroparesis afternoon. Fluid carbs and small corrections beat a large dose into a stalled stomach.',
+        options: [
+          { label: 'Sip juice and rest', detail: '16 g fast carbs', eat: [{ food: 'meyveSuyu' }] },
+          { label: 'Lie down and wait', detail: 'The rise continues', skip: true },
+        ],
+      },
+      {
+        at: 780, kind: 'meal', title: 'A light dinner',
+        text: '20:00. Something small and low in fat, so the night is calmer than the day.',
+        options: [
+          { label: 'Lentil soup and yogurt', detail: '28 g carbs · gentle', eat: [{ food: 'mercimek' }, { food: 'yogurt' }] },
+          { label: 'Bulgur and chicken', detail: '44 g carbs', eat: [{ food: 'bulgur' }, { food: 'tavukSalata' }] },
+          { label: 'Tea and crackers', detail: '12 g carbs', eat: [{ food: 'cay' }, { food: 'beyazEkmek' }] },
+        ],
+      },
+      {
+        at: 1020, kind: 'moment', title: 'Midnight check',
+        text: '00:00. The dinner has not finished arriving and you are going to bed.',
+        hint: 'A late-arriving meal plus a bed-time dose is a recipe for a 03:00 low.',
+        options: [
+          { label: 'Set an alarm for 03:00', detail: 'Check before the night peak turns', skip: true },
+          { label: 'Sleep through', detail: 'No check tonight', skip: true },
+        ],
+      },
+    ],
+  },
+
+  {
+    id: 'shiftWork',
+    title: 'Night Shift',
+    subtitle: 'Rhythm',
+    icon: '🌃',
+    difficulty: 3,
+    tag: 'Sleep',
+    blurb: 'You sleep while the sun is up and eat at 02:00. The body still keeps its own clock.',
+    startMin: 19 * 60,
+    duration: 1440,
+    rapid: 'aspart',
+    basalMode: 'injection',
+    profile: { weight: 74, isf: 46, icr: 11, basalRate: 0.68, startGlucose: 132, egpBaseline: 0.55 },
+    goals: [...baseRules, 'Keep the day inside range even when the hours are upside down.'],
+    intro: 'It is 19:00 and your shift starts in an hour. You will eat at 20:00, again at 02:00, and sleep from 10:00 tomorrow. The insulin does not know what time it is, but cortisol and body temperature still follow their own rhythm — which is why night-shift glucose is harder to hold steady.',
+    events: [
+      {
+        at: 60, kind: 'meal', title: 'Pre-shift dinner',
+        text: '20:00. You eat before the shift because there is no proper break later.',
+        options: [
+          { label: 'Rice, chicken and salad', detail: '51 g carbs', eat: [{ food: 'pilav' }, { food: 'tavukSalata' }] },
+          { label: 'Bulgur and beans', detail: '66 g carbs · slow', eat: [{ food: 'bulgur' }, { food: 'fasulye' }] },
+          { label: 'Sandwich and milk', detail: '25 g carbs', eat: [{ food: 'beyazEkmek', n: 2 }, { food: 'sut' }] },
+        ],
+      },
+      {
+        at: 300, kind: 'moment', title: 'The 00:00 drag',
+        text: 'Midnight. The corridor is quiet. You are fighting sleep and the coffee machine is right there.',
+        hint: 'Caffeine without carbs is fine for glucose but does nothing for the sleep debt that makes the next day harder.',
+        options: [
+          { label: 'Black coffee', detail: '0 g carbs', eat: [{ food: 'cay' }] },
+          { label: 'Coffee and a biscuit', detail: '20 g carbs', eat: [{ food: 'cay' }, { food: 'cikolata' }] },
+          { label: 'Walk the floor instead', detail: 'Light activity', effect: { type: 'exercise', value: 0.2, dur: 20, label: 'Walking the floor' } },
+        ],
+      },
+      {
+        at: 420, kind: 'meal', title: '02:00 break',
+        text: 'The canteen is open for twenty minutes. Everyone eats now, because this is the only pause.',
+        options: [
+          { label: 'Lentil soup and bread', detail: '35 g carbs', eat: [{ food: 'mercimek' }, { food: 'beyazEkmek' }] },
+          { label: 'Toast and cheese', detail: '28 g carbs', eat: [{ food: 'tamBugday', n: 2 }, { food: 'kahvaltiTabagi' }] },
+          { label: 'Just tea', detail: '0 g carbs', skip: true },
+        ],
+      },
+      {
+        at: 660, kind: 'moment', title: 'Driving home',
+        text: '07:00. The sun is up, the shift is over and you have a thirty-minute drive.',
+        hint: 'Driving on a falling line is the risk nobody talks about. Check before you turn the key.',
+        options: [
+          { label: 'Check, then a small snack if low', detail: 'Safety first', eat: [{ food: 'kuruyemis' }] },
+          { label: 'Drive straight home', detail: 'No check', skip: true },
+        ],
+      },
+      {
+        at: 780, kind: 'meal', title: 'Breakfast before sleep',
+        text: '10:00. You will sleep until the evening. Eating now means the food and the sleep overlap.',
+        hint: 'The long sleep is the danger window: nobody is watching the line, and the last dose is still active.',
+        options: [
+          { label: 'Yogurt, nuts and fruit', detail: '35 g carbs · steady', eat: [{ food: 'yogurt' }, { food: 'kuruyemis' }, { food: 'elma' }] },
+          { label: 'Big breakfast plate', detail: '23 g carbs', eat: [{ food: 'kahvaltiTabagi' }, { food: 'tamBugday', n: 2 }] },
+          { label: 'Sleep without eating', detail: '0 g carbs', skip: true },
+        ],
+      },
+    ],
+  },
 ];
 
 export const SCENARIO_MAP = Object.fromEntries(SCENARIOS.map((s) => [s.id, s]));
