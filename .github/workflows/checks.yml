@@ -81,6 +81,8 @@ jobs:
       issues: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # the job has no checkout, so gh needs to be told which repository to talk to
+      GH_REPO: ${{ github.repository }}
       ISSUE_TITLE: Checks are failing on main
       COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
       WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK_URL }}
@@ -110,7 +112,7 @@ jobs:
           } > "$body"
 
           existing=$(gh issue list --state open --limit 50 --json number,title \
-            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number" | head -n 1)
+            --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
 
           if [ -n "$existing" ]; then
             gh issue comment "$existing" --body-file "$body"
@@ -126,7 +128,7 @@ jobs:
         run: |
           set -u
           existing=$(gh issue list --state open --limit 50 --json number,title \
-            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number" | head -n 1)
+            --jq "[.[] | select(.title == \"$ISSUE_TITLE\")][0].number // empty")
 
           if [ -n "$existing" ]; then
             gh issue close "$existing" --comment "Green again on \`${GITHUB_SHA:0:7}\`."
