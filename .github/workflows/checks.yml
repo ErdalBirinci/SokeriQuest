@@ -16,6 +16,10 @@ jobs:
     name: Test, validate, audit
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      test: ${{ steps.test.outcome }}
+      validate: ${{ steps.validate.outcome }}
+      audit: ${{ steps.audit.outcome }}
     steps:
       - uses: actions/checkout@v7
 
@@ -60,3 +64,83 @@ jobs:
             exit 1
           fi
           echo "All checks passed."
+
+  # Tells you about a red run somewhere you will actually look: one issue that is
+  # opened on the first failure, updated on repeats, and closed by the next green run.
+  # The webhook is optional and only used when NOTIFY_WEBHOOK_URL is set.
+  notify:
+    name: Notify
+    needs: checks
+    if: always() && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      ISSUE_TITLE: Checks are failing on main
+      COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+      WEBHOOK: ${{ secrets.NOTIFY_WEBHOOK_URL }}
+    steps:
+      - name: Open or update the failure issue
+        if: needs.checks.result != 'success'
+        run: |
+          set -u
+          body="$RUNNER_TEMP/issue.md"
+          {
+            echo "The checks failed for \`${GITHUB_SHA:0:7}\` on \`${GITHUB_REF_NAME}\`."
+            echo ""
+            if [ -n "${COMMIT_MESSAGE:-}" ]; then
+              echo "Commit: $(printf '%s' "$COMMIT_MESSAGE" | head -n 1)"
+              echo ""
+            fi
+            echo "| Check | Result |"
+            echo "| --- | --- |"
+            echo "| \`npm test\` | ${{ needs.checks.outputs.test }} |"
+            echo "| \`npm run validate\` | ${{ needs.checks.outputs.validate }} |"
+            echo "| \`npm run audit\` | ${{ needs.checks.outputs.audit }} |"
+            echo ""
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo ""
+            echo "Pushed by @${GITHUB_ACTOR}. GitHub Pages republishes on every push, so the"
+            echo "live site may already be serving this commit — fix forward, or revert it."
+          } > "$body"
+
+          existing=$(gh issue list --state open --limit 50 --json number,title \
+            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number" | head -n 1)
+
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body-file "$body"
+            echo "Updated issue #$existing"
+          else
+            gh issue create --title "$ISSUE_TITLE" --body-file "$body" \
+              --assignee "$GITHUB_REPOSITORY_OWNER"
+            echo "Opened a new failure issue"
+          fi
+
+      - name: Close the failure issue after a green run
+        if: needs.checks.result == 'success'
+        run: |
+          set -u
+          existing=$(gh issue list --state open --limit 50 --json number,title \
+            --jq ".[] | select(.title == \"$ISSUE_TITLE\") | .number" | head -n 1)
+
+          if [ -n "$existing" ]; then
+            gh issue close "$existing" --comment "Green again on \`${GITHUB_SHA:0:7}\`."
+            echo "Closed issue #$existing"
+          else
+            echo "No open failure issue; nothing to close."
+          fi
+
+      - name: Call the optional webhook
+        if: needs.checks.result != 'success' && env.WEBHOOK != ''
+        run: |
+          set -eu
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          text="SokeriQuest checks failed on ${GITHUB_REF_NAME} (${GITHUB_SHA:0:7}) — test=${{ needs.checks.outputs.test }} validate=${{ needs.checks.outputs.validate }} audit=${{ needs.checks.outputs.audit }}. $run_url"
+          payload=$(jq -n --arg text "$text" --arg run "$run_url" \
+            '{text: $text, content: $text, run: $run}')
+          curl -sS -m 20 -X POST -H 'Content-Type: application/json' \
+            --data "$payload" "$WEBHOOK"
+          echo "Webhook called."
