@@ -1,0 +1,371 @@
+/* ============================================================
+   chart.js — SVG glucose chart + bolus curve
+   ============================================================ */
+
+import { INSULINS, RANGE, activityOf } from './model.js';
+
+const Y_MIN = 40;
+const Y_MAX = 320;
+
+const COLORS = {
+  mint: '#3ee0b0',
+  mintSoft: 'rgba(62,224,176,0.18)',
+  amber: '#ffb454',
+  violet: '#9b8cff',
+  red: '#ff5f6d',
+  grid: 'rgba(255,255,255,0.055)',
+  axis: '#5d6e86',
+  ink: '#e9eff8',
+};
+
+const fmt = (min) => {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+export class GlucoseChart {
+  constructor(svg, tip) {
+    this.svg = svg;
+    this.tip = tip;
+    this.hoverT = null;
+    this.layers = { carb: true, ins: true };
+    this.lastState = null;
+    this.lastPrediction = [];
+    this.scenario = null;
+    this.profile = null;
+    this._bind();
+  }
+
+  _bind() {
+    const move = (ev) => {
+      if (!this.lastState) return;
+      const rect = this.svg.getBoundingClientRect();
+      const g = this.geom;
+      if (!g) return;
+      const x = ev.clientX - rect.left;
+      const t = Math.round(((x - g.left) / g.plotW) * this.scenario.duration);
+      this.hoverT = Math.max(0, Math.min(this.state.now, t));
+      this._drawTip(x);
+      this.render();
+    };
+    this.svg.addEventListener('mousemove', move);
+    this.svg.addEventListener('mouseleave', () => {
+      this.hoverT = null;
+      this.tip.hidden = true;
+      this.render();
+    });
+
+    this._onResize = () => this.render();
+    window.addEventListener('resize', this._onResize);
+  }
+
+  setScenario(scenario, profile) {
+    this.scenario = scenario;
+    this.profile = profile;
+  }
+
+  setLayers(layers) {
+    this.layers = { ...this.layers, ...layers };
+  }
+
+  render() {
+    if (!this.scenario || !this.lastState) return;
+    const host = this.svg.parentElement;
+    const w = Math.max(320, host.clientWidth);
+    const h = Math.max(200, host.clientHeight);
+    const left = 42;
+    const right = 14;
+    const top = 18;
+    const bottom = 30;
+    const plotW = w - left - right;
+    const plotH = h - top - bottom;
+
+    const state = this.lastState;
+    const now = state.t;
+    const dur = this.scenario.duration;
+    const X = (t) => left + (t / dur) * plotW;
+    const Y = (v) => top + plotH - ((Math.min(Y_MAX, Math.max(Y_MIN, v)) - Y_MIN) / (Y_MAX - Y_MIN)) * plotH;
+
+    this.geom = { left, top, plotW, plotH, w, h };
+    this.state = { now };
+
+    const parts = [];
+    parts.push(`<defs>
+      <linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stop-color="${COLORS.mint}" stop-opacity="0.22"/>
+        <stop offset="100%" stop-color="${COLORS.mint}" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="gLine" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0%" stop-color="#2fd3a6"/>
+        <stop offset="100%" stop-color="#5df0c4"/>
+      </linearGradient>
+    </defs>`);
+
+    // target bands
+    parts.push(`<rect x="${left}" y="${Y(RANGE.high)}" width="${plotW}" height="${Math.max(0, Y(RANGE.low) - Y(RANGE.high))}" fill="rgba(62,224,176,0.07)"/>`);
+    parts.push(`<rect x="${left}" y="${Y(RANGE.severe)}" width="${plotW}" height="${Math.max(0, Y(Y_MIN) - Y(RANGE.severe))}" fill="rgba(255,95,109,0.06)"/>`);
+    parts.push(`<rect x="${left}" y="${top}" width="${plotW}" height="${Math.max(0, Y(RANGE.veryHigh) - top)}" fill="rgba(255,180,84,0.05)"/>`);
+
+    // grid and axes
+    const ticks = [
+      [40, '40'], [70, '70'], [120, '120'], [180, '180'], [250, '250'], [300, '300'],
+    ];
+    for (const [v, lab] of ticks) {
+      const y = Y(v);
+      const edge = v === RANGE.low || v === RANGE.high;
+      parts.push(`<line x1="${left}" y1="${y}" x2="${left + plotW}" y2="${y}" stroke="${edge ? 'rgba(255,255,255,0.16)' : COLORS.grid}" stroke-width="1" ${edge ? 'stroke-dasharray="3 5"' : ''}/>`);
+      parts.push(`<text x="${left - 8}" y="${y + 3.5}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="${edge ? '#96a7bd' : COLORS.axis}">${lab}</text>`);
+    }
+
+    const hours = 6;
+    for (let i = 0; i <= hours; i++) {
+      const t = (dur / hours) * i;
+      const x = X(t);
+      parts.push(`<line x1="${x}" y1="${top}" x2="${x}" y2="${top + plotH}" stroke="${COLORS.grid}"/>`);
+      parts.push(`<text x="${x}" y="${top + plotH + 17}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="${COLORS.axis}">${fmt((this.scenario.startMin + t) % 1440)}</text>`);
+    }
+
+    // carb absorption area
+    const series = state.series;
+    if (this.layers.carb) {
+      const maxCarb = Math.max(0.6, ...series.map((p) => p.carb));
+      const carbH = plotH * 0.32;
+      let area = '';
+      for (let i = 0; i < series.length; i++) {
+        const p = series[i];
+        const x = X(p.t);
+        const y = top + plotH - (Math.min(1, p.carb / maxCarb) * carbH);
+        area += i === 0 ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
+      }
+      if (series.length > 1) {
+        area += `L${X(series[series.length - 1].t)},${top + plotH}L${X(series[0].t)},${top + plotH}Z`;
+        parts.push(`<path d="${area}" fill="rgba(255,180,84,0.13)" stroke="rgba(255,180,84,0.45)" stroke-width="1.2"/>`);
+      }
+    }
+
+    // insulin action
+    if (this.layers.ins) {
+      const maxIns = Math.max(0.02, ...series.map((p) => p.ins));
+      const insH = plotH * 0.26;
+      let d = '';
+      for (let i = 0; i < series.length; i++) {
+        const p = series[i];
+        const x = X(p.t);
+        const y = top + plotH - (Math.min(1, p.ins / maxIns) * insH);
+        d += i === 0 ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
+      }
+      if (series.length > 1) parts.push(`<path d="${d}" fill="none" stroke="rgba(155,140,255,0.65)" stroke-width="1.3"/>`);
+    }
+
+    // forecast
+    if (this.lastPrediction.length > 1) {
+      let d = '';
+      this.lastPrediction.forEach((p, i) => {
+        const x = X(p.t);
+        const y = Y(p.g);
+        d += i === 0 ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
+      });
+      parts.push(`<path d="${d}" fill="none" stroke="rgba(233,239,248,0.55)" stroke-width="1.6" stroke-dasharray="5 5" stroke-linecap="round"/>`);
+    }
+
+    // glucose line, coloured by zone
+    if (series.length > 1) {
+      let areaD = `M${X(series[0].t).toFixed(1)},${Y(series[0].g).toFixed(1)}`;
+      for (const p of series) areaD += ` L${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
+      areaD += ` L${X(series[series.length - 1].t).toFixed(1)},${top + plotH} L${X(series[0].t).toFixed(1)},${top + plotH} Z`;
+      parts.push(`<path d="${areaD}" fill="url(#gArea)"/>`);
+
+      const zoneOf = (v) => (v < 54 ? 'sev' : v < 70 ? 'low' : v > 250 ? 'vhigh' : v > 180 ? 'high' : 'ok');
+      const zoneColor = { sev: COLORS.red, low: COLORS.red, ok: 'url(#gLine)', high: COLORS.amber, vhigh: COLORS.red };
+      let seg = null;
+      const segs = [];
+      for (let i = 0; i < series.length; i++) {
+        const p = series[i];
+        const z = zoneOf(p.g);
+        if (!seg || seg.z !== z) {
+          if (seg && i > 0) segs.push({ z: seg.z, pts: [series[i - 1], p] });
+          seg = { z, pts: i === 0 ? [p] : [] };
+          segs.push(seg);
+        }
+        seg.pts.push(p);
+      }
+      for (const s of segs) {
+        if (s.pts.length < 2) continue;
+        let d = '';
+        s.pts.forEach((p, i) => {
+          d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
+        });
+        parts.push(`<path d="${d}" fill="none" stroke="${zoneColor[s.z]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`);
+      }
+    }
+
+    // meal markers
+    for (const m of state.meals) {
+      if (m.t0 > now + 1) continue;
+      const x = X(m.t0);
+      parts.push(`<g opacity="0.95"><path d="M${x - 4.5},${top + plotH + 3} L${x + 4.5},${top + plotH + 3} L${x},${top + plotH - 3} Z" fill="rgba(255,180,84,0.85)"/></g>`);
+      if (m.emoji) {
+        parts.push(`<text x="${x}" y="${top + plotH - 7}" text-anchor="middle" font-size="10">${m.emoji}</text>`);
+      }
+    }
+
+    // dose markers
+    for (const d of state.doses) {
+      if (d.t0 > now + 1 || d.t0 < 0) continue;
+      const x = X(d.t0);
+      const s = Math.min(5.5, 2.6 + Math.sqrt(d.units) * 0.7);
+      parts.push(`<path d="M${x},${top - s - 2} L${x + s},${top - 2} L${x},${top + s - 2} L${x - s},${top - 2} Z" fill="rgba(155,140,255,0.9)"/>`);
+    }
+
+    // now
+    const xn = X(now);
+    parts.push(`<line x1="${xn}" y1="${top}" x2="${xn}" y2="${top + plotH}" stroke="rgba(255,255,255,0.16)" stroke-width="1"/>`);
+    const gy = Y(state.g);
+    const gcol = state.g < 70 ? COLORS.red : state.g > 180 ? COLORS.amber : COLORS.mint;
+    parts.push(`<circle cx="${xn}" cy="${gy}" r="9" fill="${gcol}" opacity="0.16"/>`);
+    parts.push(`<circle cx="${xn}" cy="${gy}" r="4.2" fill="${gcol}" stroke="#06101a" stroke-width="2"/>`);
+    parts.push(`<text x="${xn}" y="${gy - 14}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="11.5" font-weight="600" fill="${gcol}">${Math.round(state.g)}</text>`);
+
+    // hover crosshair
+    if (this.hoverT != null) {
+      const x = X(this.hoverT);
+      parts.push(`<line x1="${x}" y1="${top}" x2="${x}" y2="${top + plotH}" stroke="rgba(255,255,255,0.35)" stroke-width="1" stroke-dasharray="2 3"/>`);
+    }
+
+    this.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    this.svg.innerHTML = parts.join('');
+
+    if (this.hoverT != null) this._drawTip(null);
+  }
+
+  _drawTip(clientX) {
+    if (this.hoverT == null || !this.lastState) return;
+    const g = this.geom;
+    if (!g) return;
+    const x = clientX != null ? clientX : g.left + (this.hoverT / this.scenario.duration) * g.plotW;
+    const t = this.hoverT;
+    const s = this.lastState.series;
+    let near = s[0];
+    for (const p of s) if (Math.abs(p.t - t) < Math.abs(near.t - t)) near = p;
+    const events = [];
+    for (const m of this.lastState.meals) if (Math.abs(m.t0 - near.t) <= 4) events.push(`${m.emoji || '🍽'} ${m.name}`);
+    for (const d of this.lastState.doses) if (Math.abs(d.t0 - near.t) <= 4) events.push(`💉 ${d.units} U`);
+    this.tip.innerHTML = `<div class="tt-time">${fmt(this.scenario.startMin + near.t)}</div>
+      <b>${Math.round(near.g)}</b> mg/dL
+      ${events.length ? `<div class="tt-time" style="margin-top:2px">${events.slice(0, 2).join(' · ')}</div>` : ''}`;
+    this.tip.hidden = false;
+    this.tip.style.left = `${Math.min(g.w - 60, Math.max(60, x))}px`;
+    const rect = this.svg.getBoundingClientRect();
+    const gy = rect.height - ((near.g - Y_MIN) / (Y_MAX - Y_MIN)) * g.plotH - 30;
+    this.tip.style.top = `${Math.max(46, gy)}px`;
+  }
+}
+
+/** Small action curve shown in the bolus picker. */
+export function drawBolusCurve(canvas, ins, units) {
+  const dpr = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth || 420;
+  const h = 118;
+  canvas.width = w * dpr;
+  canvas.height = h * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+
+  const padL = 6;
+  const padB = 20;
+  const plotH = h - padB - 8;
+  const end = ins.kind === 'basal' ? ins.duration : ins.duration * 1.35;
+  const maxA = Math.max(...Array.from({ length: 120 }, (_, i) => activityOf(ins, (i / 119) * end)));
+  const X = (t) => padL + (t / end) * (w - 12);
+  const Y = (a) => 8 + plotH - (a / maxA) * plotH * 0.92;
+
+  ctx.strokeStyle = 'rgba(255,255,255,0.07)';
+  ctx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const y = 8 + (plotH / 4) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - 6, y); ctx.stroke();
+  }
+
+  const grad = ctx.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(155,140,255,0.42)');
+  grad.addColorStop(1, 'rgba(155,140,255,0)');
+
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  for (let i = 1; i <= 160; i++) {
+    const t = (i / 160) * end;
+    ctx.lineTo(X(t), Y(activityOf(ins, t) * units));
+  }
+  ctx.lineTo(X(end), Y(0));
+  ctx.closePath();
+  ctx.fillStyle = grad;
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(X(0), Y(0));
+  for (let i = 1; i <= 160; i++) {
+    const t = (i / 160) * end;
+    ctx.lineTo(X(t), Y(activityOf(ins, t) * units));
+  }
+  ctx.strokeStyle = ins.color;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // peak marker
+  const peak = ins.kind === 'basal' ? null : ins.peak;
+  ctx.font = '9.5px ui-monospace, monospace';
+  ctx.textAlign = 'center';
+  if (peak && peak < end) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(X(peak), 8);
+    ctx.lineTo(X(peak), 8 + plotH);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#b7aaff';
+    ctx.fillText(`peak ${peak} min`, Math.min(w - 40, Math.max(50, X(peak))), h - 6);
+  } else {
+    ctx.fillStyle = '#8fb8e6';
+    ctx.fillText('flat profile', w / 2, h - 6);
+  }
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  ctx.fillText('0', padL, h - 6);
+  ctx.textAlign = 'right';
+  ctx.fillText(`${Math.round(end)} min`, w - 6, h - 6);
+}
+
+/** End-of-day summary chart. */
+export function drawDayChart(svg, series, duration, startMin) {
+  if (!svg) return;
+  const w = svg.clientWidth || 640;
+  const h = svg.clientHeight || 110;
+  const left = 32, right = 34, top = 8, bottom = 16;
+  const plotW = w - left - right;
+  const plotH = h - top - bottom;
+  const lo = 50;
+  const hi = 260;
+  const X = (t) => left + (t / duration) * plotW;
+  const Y = (v) => top + plotH - ((Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * plotH;
+
+  const parts = [];
+  parts.push(`<rect x="${left}" y="${Y(180)}" width="${plotW}" height="${Y(70) - Y(180)}" fill="rgba(62,224,176,0.06)"/>`);
+  for (const v of [70, 180]) {
+    parts.push(`<line x1="${left}" y1="${Y(v)}" x2="${left + plotW}" y2="${Y(v)}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="2 4"/>`);
+  }
+  let d = '';
+  series.forEach((p, i) => { d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });
+  parts.push(`<path d="${d}" fill="none" stroke="#3ee0b0" stroke-width="1.6" stroke-linejoin="round"/>`);
+  parts.push(`<text x="${left - 6}" y="${Y(180) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">180</text>`);
+  parts.push(`<text x="${left - 6}" y="${Y(70) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">70</text>`);
+  for (let i = 0; i <= 4; i++) {
+    const t = (duration / 4) * i;
+    const anchor = i === 0 ? 'start' : i === 4 ? 'end' : 'middle';
+    parts.push(`<text x="${X(t)}" y="${h - 2}" text-anchor="${anchor}" font-family="ui-monospace,monospace" font-size="9" fill="#5d6e86">${fmt(startMin + t)}</text>`);
+  }
+  svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+  svg.innerHTML = parts.join('');
+}

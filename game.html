@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SokeriQuest — Play the simulation</title>
+<meta name="description" content="A 24-hour glucose simulation. Match rapid insulin to fast and slow carbs and keep the line between 70 and 180 mg/dL." />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+<div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<div class="app" id="app">
+
+  <header class="topbar">
+    <a class="brand" href="./index.html" title="Back to home">
+      <div class="brand-mark"><span></span></div>
+      <div class="brand-text">
+        <strong>SokeriQuest</strong>
+        <span>glucose simulation</span>
+      </div>
+    </a>
+
+    <div class="clock-wrap">
+      <div class="clock-row">
+        <span class="clock" id="clock">06:00</span>
+        <span class="phase" id="phase">Morning</span>
+      </div>
+      <div class="daybar"><i id="daybarFill"></i></div>
+    </div>
+
+    <div class="score-wrap">
+      <span class="score-label">Score</span>
+      <span class="score" id="score">100</span>
+    </div>
+
+    <div class="controls">
+      <button id="btnPause" class="icon-btn" title="Pause (Space)" aria-label="Pause">❙❙</button>
+      <div class="speed-group" id="speedGroup" role="group" aria-label="Speed">
+        <button data-speed="0.5">0.5×</button>
+        <button data-speed="1" class="active">1×</button>
+        <button data-speed="2">2×</button>
+        <button data-speed="4">4×</button>
+      </div>
+      <button id="btnInfo" class="icon-btn wide" title="Guide">Guide</button>
+    </div>
+  </header>
+
+  <div class="situation">
+    <div class="situation-left">
+      <span class="scen-name" id="scenName">Scenario</span>
+      <span class="scen-sub" id="scenSub"></span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <main class="board">
+    <section class="panel chart-panel">
+      <div class="chart-head">
+        <div class="legend">
+          <span class="lg lg-glucose"><i></i>Glucose</span>
+          <span class="lg lg-pred"><i></i>Forecast (4 h)</span>
+          <span class="lg lg-carb"><i></i>Carb absorption</span>
+          <span class="lg lg-ins"><i></i>Insulin action</span>
+        </div>
+        <div class="chart-tools">
+          <button id="btnLayers" class="tiny-btn active" title="Toggle layers">Layers</button>
+        </div>
+      </div>
+      <div class="chart-host" id="chartHost">
+        <svg id="chart" preserveAspectRatio="none" role="img" aria-label="Glucose chart"></svg>
+        <div class="chart-tip" id="chartTip" hidden></div>
+      </div>
+      <div class="chart-foot" id="chartFoot"></div>
+    </section>
+
+    <aside class="side">
+      <div class="panel cgm">
+        <div class="cgm-top">
+          <span class="label">Glucose</span>
+          <span class="cgm-time" id="cgmTime">06:00</span>
+        </div>
+        <div class="cgm-value">
+          <span id="gValue">110</span>
+          <span class="unit">mg/dL</span>
+        </div>
+        <div class="cgm-tags">
+          <span class="trend" id="trendArrow">→</span>
+          <span class="state-chip" id="stateChip">In range</span>
+        </div>
+        <div class="rangebar">
+          <i class="rb-seg rb-low"></i><i class="rb-seg rb-ok"></i><i class="rb-seg rb-high"></i>
+          <b class="rb-dot" id="rbDot"></b>
+        </div>
+        <div class="rangebar-legend"><span>40</span><span>70</span><span>180</span><span>300</span></div>
+      </div>
+
+      <div class="panel insulin">
+        <div class="panel-head"><span>Insulin &amp; carbs</span></div>
+        <div class="iou-grid">
+          <div class="iou">
+            <span class="iou-label">Insulin on board (IOB)</span>
+            <strong id="iobValue">0.0 <small>U</small></strong>
+          </div>
+          <div class="iou">
+            <span class="iou-label">Carbs on board (COB)</span>
+            <strong id="cobValue">0 <small>g</small></strong>
+          </div>
+        </div>
+
+        <div class="meter-block">
+          <div class="meter-row"><span>Insulin action</span><b id="insActLabel">0.0 U/h</b></div>
+          <div class="meter"><i id="insActBar" class="meter-fill ins"></i></div>
+          <div class="meter-row"><span>Carb absorption</span><b id="carbActLabel">0 g/h</b></div>
+          <div class="meter"><i id="carbActBar" class="meter-fill carb"></i></div>
+        </div>
+
+        <div class="basal-row">
+          <div>
+            <span class="mini-label">Basal</span>
+            <b id="basalValue">0.75 U/h</b>
+          </div>
+          <div class="basal-edit">
+            <span id="tempBasalTag" class="temp-tag" hidden></span>
+          </div>
+        </div>
+
+        <div class="dose-list" id="doseList"></div>
+      </div>
+
+      <div class="panel log-panel">
+        <div class="panel-head"><span>Timeline</span><span class="count" id="logCount">0</span></div>
+        <ul class="log" id="log"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <div class="dock">
+    <button class="act act-insulin" data-act="bolus">
+      <span class="act-ico">💉</span>
+      <span class="act-txt"><b>Bolus insulin</b><small>Rapid-acting</small></span>
+      <kbd>B</kbd>
+    </button>
+    <button class="act act-food" data-act="food">
+      <span class="act-ico">🍽️</span>
+      <span class="act-txt"><b>Eat &amp; drink</b><small>Carb counting</small></span>
+      <kbd>F</kbd>
+    </button>
+    <button class="act act-basal" data-act="basal">
+      <span class="act-ico">⚙️</span>
+      <span class="act-txt"><b>Basal rate</b><small id="basalBtnSub">Temporary rate</small></span>
+      <kbd>G</kbd>
+    </button>
+    <button class="act act-help" data-act="info">
+      <span class="act-ico">📖</span>
+      <span class="act-txt"><b>Guide</b><small>How it works</small></span>
+      <kbd>?</kbd>
+    </button>
+  </div>
+</div>
+
+<!-- ============ OVERLAYS ============ -->
+
+<div class="overlay open" id="overlaySelect">
+  <div class="select-wrap">
+    <div class="select-head">
+      <a class="back-link" href="./index.html">← Back to home</a>
+      <h1>Choose a day.</h1>
+      <p class="select-lead">
+        Six scenarios, one engine. Each day is 1,440 minutes of insulin, food and weather.
+        Pick one and try to stay in range.
+      </p>
+    </div>
+    <div class="scen-grid" id="scenGrid"></div>
+    <p class="disclaimer">
+      An educational simulation. For dose decisions, follow the plan from your diabetes team —
+      the numbers here are not personal medical advice.
+    </p>
+  </div>
+</div>
+
+<div class="overlay" id="overlayIntro">
+  <div class="modal">
+    <div class="modal-kicker" id="introKicker">Scenario</div>
+    <h2 id="introTitle"></h2>
+    <p class="modal-text" id="introText"></p>
+    <div class="brief-grid" id="introBrief"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="introBack">Back</button>
+      <button class="btn primary" id="introStart">Start the day</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayEvent">
+  <div class="modal event-modal">
+    <div class="modal-kicker" id="eventKicker">Situation</div>
+    <div class="event-time" id="eventTime"></div>
+    <h2 id="eventTitle"></h2>
+    <p class="modal-text" id="eventText"></p>
+    <div class="event-hint" id="eventHint" hidden></div>
+    <div class="options" id="eventOptions"></div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayBolus">
+  <div class="modal">
+    <div class="modal-kicker">Bolus insulin</div>
+    <h2>How much rapid insulin?</h2>
+
+    <div class="ins-tabs" id="insTabs"></div>
+
+    <div class="bolus-main">
+      <div class="dial">
+        <button class="dial-btn" data-bolus="-1">−1</button>
+        <button class="dial-btn small" data-bolus="-0.5">−0.5</button>
+        <div class="dial-value"><span id="bolusValue">0</span><small>U</small></div>
+        <button class="dial-btn small" data-bolus="0.5">+0.5</button>
+        <button class="dial-btn" data-bolus="1">+1</button>
+      </div>
+      <div class="quick-chips" id="quickChips"></div>
+      <canvas id="bolusCurve" class="bolus-curve" height="118"></canvas>
+      <div class="curve-caption" id="curveCaption">Action profile</div>
+    </div>
+
+    <div class="calc">
+      <button class="calc-toggle" id="calcToggle">Calculation help <span>+</span></button>
+      <div class="calc-body" id="calcBody" hidden></div>
+    </div>
+
+    <div class="warn" id="bolusWarn" hidden></div>
+
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary" id="bolusConfirm">Give dose</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayFood">
+  <div class="modal wide">
+    <div class="modal-kicker">Carbohydrates</div>
+    <h2>What are you eating?</h2>
+    <p class="modal-sub">Glycemic index decides how fast the peak arrives — and how high it goes.</p>
+    <div class="food-cats" id="foodCats"></div>
+    <div class="food-grid" id="foodGrid"></div>
+    <div class="food-foot">
+      <div class="food-total">
+        <span>Selected</span>
+        <b><span id="foodCarbs">0</span> g carbs</b>
+        <i id="foodGiHint">—</i>
+      </div>
+      <div class="modal-actions inline">
+        <button class="btn ghost" data-close>Cancel</button>
+        <button class="btn primary" id="foodConfirm" disabled>Eat</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayBasal">
+  <div class="modal">
+    <div class="modal-kicker">Basal</div>
+    <h2 id="basalTitle">Temporary basal rate</h2>
+    <p class="modal-text" id="basalText"></p>
+
+    <div class="basal-panel" id="basalPanel">
+      <div class="basal-now">
+        <span>Current basal</span>
+        <b id="basalNow">0.75 U/h</b>
+      </div>
+      <div class="temp-control">
+        <div class="temp-value"><span id="tempPercent">100</span><small>%</small></div>
+        <input type="range" id="tempSlider" min="0" max="200" step="10" value="100" />
+        <div class="temp-scale"><span>0%</span><span>100%</span><span>200%</span></div>
+      </div>
+      <div class="dur-chips" id="durChips">
+        <button data-dur="60">1 hour</button>
+        <button data-dur="120" class="active">2 hours</button>
+        <button data-dur="180">3 hours</button>
+      </div>
+      <div class="warn soft" id="basalWarn" hidden></div>
+    </div>
+
+    <div class="glargine-panel" id="glarginePanel" hidden>
+      <div class="dial">
+        <button class="dial-btn" data-glargine="-1">−1</button>
+        <div class="dial-value"><span id="glargineValue">0</span><small>U</small></div>
+        <button class="dial-btn" data-glargine="1">+1</button>
+      </div>
+      <p class="modal-sub">Long-acting insulin is not for corrections. Its effect is spread across 24 hours.</p>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn ghost" data-close>Cancel</button>
+      <button class="btn primary" id="basalConfirm">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayInfo">
+  <div class="modal wide">
+    <div class="modal-kicker">Guide</div>
+    <h2>The physiology behind the model</h2>
+    <div class="info-tabs" id="infoTabs">
+      <button data-tab="ins" class="active">Insulin</button>
+      <button data-tab="carb">Carbohydrates</button>
+      <button data-tab="rules">Rules of thumb</button>
+      <button data-tab="model">The math</button>
+    </div>
+    <div class="info-body" id="infoBody"></div>
+    <div class="modal-actions">
+      <button class="btn primary" data-close>Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayEnd">
+  <div class="modal wide end-modal">
+    <div class="modal-kicker">Day complete</div>
+    <div class="end-top">
+      <div class="grade-badge" id="gradeBadge">B</div>
+      <div class="end-headline">
+        <h2 id="endTitle">Day complete</h2>
+        <p id="endSub"></p>
+      </div>
+      <div class="end-score"><span id="endScore">82</span><small>score</small></div>
+    </div>
+    <div class="end-grid" id="endStats"></div>
+    <div class="end-chart"><svg id="endChart"></svg></div>
+    <div class="end-notes">
+      <h3>What this day taught</h3>
+      <ul id="endNotes"></ul>
+    </div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="endSelect">Scenarios</button>
+      <button class="btn primary" id="endRetry">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

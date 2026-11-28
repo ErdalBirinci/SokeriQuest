@@ -1,0 +1,664 @@
+/* ============================================================
+   ui.js — DOM, modals, chart wiring
+   ============================================================ */
+
+import { FOODS, FOOD_CATEGORIES, SCENARIOS, INFO } from './data.js';
+import {
+  INSULINS, iob, cob, insulinActivity, carbRate, fractionUsed,
+  glucoseState, trendInfo, glucoseRate, mealPeakMinutes,
+} from './model.js';
+import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
+
+const $ = (id) => document.getElementById(id);
+
+const fmt = (min) => {
+  const m = ((Math.round(min) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
+const phaseOf = (min) => {
+  const h = (((min % 1440) + 1440) % 1440) / 60;
+  if (h >= 5 && h < 11) return 'Morning';
+  if (h >= 11 && h < 17) return 'Midday';
+  if (h >= 17 && h < 22) return 'Evening';
+  return 'Night';
+};
+
+const giClass = (gi) => (gi >= 70 ? 'high' : gi >= 56 ? 'mid' : 'low');
+const giLabel = (gi) => (gi >= 70 ? 'high GI' : gi >= 56 ? 'medium GI' : 'low GI');
+
+const open = (id) => $(id).classList.add('open');
+const close = (id) => $(id).classList.remove('open');
+
+export class UI {
+  constructor(game) {
+    this.game = game;
+    this.acc = 0;
+    this.lastChart = 0;
+    this.lastLogCount = -1;
+    this.lastChipKey = '';
+    this.showOverlays = true;
+    this.bolusUnits = 0;
+    this.bolusType = 'aspart';
+    this.foodCat = 'main';
+    this.picked = {};
+    this.tempPercent = 100;
+    this.tempDur = 120;
+    this.glargineUnits = 0;
+    this.menuResume = false;
+  }
+
+  init() {
+    this.chart = new GlucoseChart($('chart'), $('chartTip'));
+    this.buildScenarioCards();
+    this.buildFoodGrid();
+    this.bind();
+    this.game.on('event', (ev) => this.showEvent(ev));
+    this.game.on('end', (res) => this.showEnd(res));
+    this.render();
+
+    // deep link: game.html?scenario=lateDinner
+    const wanted = new URLSearchParams(location.search).get('scenario');
+    if (wanted && SCENARIOS.some((s) => s.id === wanted)) this.openIntro(wanted);
+  }
+
+  /* ==================== setup ==================== */
+
+  buildScenarioCards() {
+    const grid = $('scenGrid');
+    grid.innerHTML = SCENARIOS.map((s) => `
+      <button class="scen-card" data-scen="${s.id}">
+        <div class="sc-top"><span class="sc-ico">${s.icon}</span><span class="sc-tag">${s.tag}</span></div>
+        <h3>${s.title}</h3>
+        <p>${s.blurb}</p>
+        <div class="sc-meta">
+          <span class="diff">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+          <span>${s.duration / 60} h</span>
+          <span>·</span>
+          <span>${s.profile.icr} g/U</span>
+        </div>
+      </button>`).join('');
+
+    grid.querySelectorAll('[data-scen]').forEach((el) => {
+      el.addEventListener('click', () => this.openIntro(el.dataset.scen));
+    });
+  }
+
+  bind() {
+    $('speedGroup').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-speed]');
+      if (!b) return;
+      this.game.speed = Number(b.dataset.speed);
+      $('speedGroup').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    });
+
+    $('btnPause').addEventListener('click', () => this.togglePause());
+    $('btnInfo').addEventListener('click', () => this.openInfo());
+    document.querySelectorAll('[data-act]').forEach((b) => {
+      b.addEventListener('click', () => {
+        const act = b.dataset.act;
+        if (act === 'bolus') this.openBolus();
+        if (act === 'food') this.openFood();
+        if (act === 'basal') this.openBasal();
+        if (act === 'info') this.openInfo();
+      });
+    });
+
+    // one toggle for both overlays: glucose alone, or glucose with carbs and insulin
+    $('btnLayers').addEventListener('click', () => {
+      this.showOverlays = !this.showOverlays;
+      this.chart.setLayers({ carb: this.showOverlays, ins: this.showOverlays });
+      $('btnLayers').classList.toggle('active', this.showOverlays);
+      document.querySelectorAll('.lg-carb, .lg-ins').forEach((el) => el.classList.toggle('off', !this.showOverlays));
+      this.chart.render();
+    });
+
+    // intro
+    $('introBack').addEventListener('click', () => {
+      close('overlayIntro');
+      this.showSelect();
+    });
+    $('introStart').addEventListener('click', () => {
+      close('overlayIntro');
+      this.game.begin();
+      this.acc = 0;
+    });
+
+    // bolus
+    document.querySelectorAll('[data-bolus]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.bolusUnits = Math.max(0, Math.min(40, this.bolusUnits + Number(b.dataset.bolus)));
+        this.updateBolus();
+      });
+    });
+    $('quickChips').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const v = Number(b.dataset.add);
+      if (v === 0) this.bolusUnits = 0;
+      else this.bolusUnits = Math.min(40, this.bolusUnits + v);
+      this.updateBolus();
+    });
+    $('insTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-ins]');
+      if (!b) return;
+      this.bolusType = b.dataset.ins;
+      this.updateBolus();
+    });
+    $('calcToggle').addEventListener('click', () => {
+      const body = $('calcBody');
+      body.hidden = !body.hidden;
+      $('calcToggle').querySelector('span').textContent = body.hidden ? '+' : '−';
+    });
+    $('bolusConfirm').addEventListener('click', () => {
+      if (this.bolusUnits <= 0) return;
+      this.game.bolus(this.bolusUnits, this.bolusType);
+      this.closeMenu();
+    });
+
+    // food
+    $('foodCats').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-cat]');
+      if (!b) return;
+      this.foodCat = b.dataset.cat;
+      this.buildFoodGrid();
+    });
+    $('foodGrid').addEventListener('click', (e) => {
+      const card = e.target.closest('[data-food]');
+      if (!card) return;
+      const id = card.dataset.food;
+      const next = ((this.picked[id] || 0) + 1) % 4;
+      if (next === 0) delete this.picked[id];
+      else this.picked[id] = next;
+      this.buildFoodGrid();
+    });
+    $('foodConfirm').addEventListener('click', () => {
+      const items = Object.entries(this.picked).map(([food, n]) => ({ food, n }));
+      if (!items.length) return;
+      this.game.eat(items);
+      this.picked = {};
+      this.buildFoodGrid();
+      this.closeMenu();
+    });
+
+    // basal
+    $('tempSlider').addEventListener('input', (e) => {
+      this.tempPercent = Number(e.target.value);
+      $('tempPercent').textContent = this.tempPercent;
+      this.updateBasalWarn();
+    });
+    $('durChips').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-dur]');
+      if (!b) return;
+      this.tempDur = Number(b.dataset.dur);
+      $('durChips').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+    });
+    $('glarginePanel').querySelectorAll('[data-glargine]').forEach((b) => {
+      b.addEventListener('click', () => {
+        this.glargineUnits = Math.max(0, Math.min(60, this.glargineUnits + Number(b.dataset.glargine)));
+        $('glargineValue').textContent = this.glargineUnits;
+      });
+    });
+    $('basalConfirm').addEventListener('click', () => {
+      if (this.game.scenario.basalMode === 'pump') {
+        this.game.tempBasal(this.tempPercent, this.tempDur);
+      } else if (this.glargineUnits > 0) {
+        this.game.basalInjection(this.glargineUnits);
+      }
+      this.closeMenu();
+    });
+
+    // guide
+    $('infoTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-tab]');
+      if (!b) return;
+      $('infoTabs').querySelectorAll('button').forEach((x) => x.classList.toggle('active', x === b));
+      $('infoBody').innerHTML = INFO[b.dataset.tab];
+      $('infoBody').scrollTop = 0;
+    });
+
+    // closing
+    document.querySelectorAll('[data-close]').forEach((b) => {
+      b.addEventListener('click', () => this.closeMenu());
+    });
+
+    // end
+    $('endRetry').addEventListener('click', () => {
+      close('overlayEnd');
+      this.openIntro(this.game.scenario.id);
+    });
+    $('endSelect').addEventListener('click', () => {
+      close('overlayEnd');
+      this.showSelect();
+    });
+
+    // keyboard
+    window.addEventListener('keydown', (e) => {
+      if (e.target.matches('input, textarea')) return;
+      const anyAction = ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo'].some((id) => $(id).classList.contains('open'));
+      if (e.key === 'Escape' && anyAction) {
+        this.closeMenu();
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        this.togglePause();
+        return;
+      }
+      if (anyAction || !this.game.state) return;
+      if (this.game.status === 'event' || this.game.status === 'intro' || this.game.status === 'ended') return;
+      if (e.key === 'b' || e.key === 'B') this.openBolus();
+      if (e.key === 'f' || e.key === 'F') this.openFood();
+      if (e.key === 'g' || e.key === 'G') this.openBasal();
+      if (e.key === '?' || e.key === '/') this.openInfo();
+    });
+  }
+
+  /* ==================== flow ==================== */
+
+  showSelect() {
+    this.game.reset();
+    if (location.search) history.replaceState(null, '', location.pathname);
+    close('overlayEnd');
+    close('overlayEvent');
+    close('overlayIntro');
+    open('overlaySelect');
+    this.render();
+  }
+
+  openIntro(scenId) {
+    const sc = SCENARIOS.find((s) => s.id === scenId);
+    if (!sc) return;
+    this.game.start(sc);
+    $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5`;
+    $('introTitle').textContent = sc.title;
+    $('introText').textContent = sc.intro;
+    $('introBrief').innerHTML = `
+      <div class="brief-item"><span>Insulin</span><b>${INSULINS[sc.rapid].name} · ${INSULINS[sc.rapid].brand}</b></div>
+      <div class="brief-item"><span>Basal</span><b>${sc.basalMode === 'pump' ? `Pump ${sc.profile.basalRate} U/h` : `Glargine ${Math.round(sc.profile.basalRate * 24)} U`}</b></div>
+      <div class="brief-item"><span>Carb ratio (ICR)</span><b>1 U → ${sc.profile.icr} g carbs</b></div>
+      <div class="brief-item"><span>Sensitivity (ISF)</span><b>1 U → ${sc.profile.isf} mg/dL</b></div>
+      <div class="brief-item wide"><span>Goals</span><ul>${sc.goals.map((g) => `<li>${g}</li>`).join('')}</ul></div>`;
+    close('overlaySelect');
+    open('overlayIntro');
+  }
+
+  togglePause() {
+    if (!this.game.state) return;
+    if (this.game.status === 'running') this.game.status = 'paused';
+    else if (this.game.status === 'paused') this.game.status = 'running';
+    $('btnPause').textContent = this.game.status === 'paused' ? '▶' : '❙❙';
+  }
+
+  pauseForMenu() {
+    if (this.game.status === 'running') {
+      this.game.status = 'menu';
+      this.menuResume = true;
+    }
+  }
+
+  closeMenu() {
+    ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo'].forEach(close);
+    if (this.menuResume && this.game.status === 'menu') {
+      this.game.status = 'running';
+    }
+    this.menuResume = false;
+    this.acc = 0;
+  }
+
+  /* ==================== events ==================== */
+
+  showEvent(ev) {
+    $('eventKicker').textContent = ev.kind === 'meal' ? 'Meal' : 'Situation';
+    $('eventTime').textContent = fmt(this.game.scenario.startMin + ev.at);
+    $('eventTitle').textContent = ev.title;
+    $('eventText').textContent = ev.text;
+    const hint = $('eventHint');
+    hint.hidden = !ev.hint;
+    hint.textContent = ev.hint || '';
+
+    const opts = $('eventOptions');
+    opts.innerHTML = '';
+    ev.options.forEach((opt) => {
+      const b = document.createElement('button');
+      b.className = 'option';
+      b.innerHTML = `<span class="op-main"><b>${opt.label}</b>${opt.detail ? `<small>${opt.detail}</small>` : ''}</span><span class="op-arrow">›</span>`;
+      b.addEventListener('click', () => {
+        close('overlayEvent');
+        this.game.applyOption(opt);
+        this.acc = 0;
+      });
+      opts.appendChild(b);
+    });
+    open('overlayEvent');
+  }
+
+  /* ==================== bolus ==================== */
+
+  openBolus() {
+    if (!this.game.state) return;
+    this.pauseForMenu();
+    this.bolusUnits = 0;
+    this.bolusType = this.game.scenario.rapid;
+    $('calcBody').hidden = true;
+    $('calcToggle').querySelector('span').textContent = '+';
+    this.buildInsTabs();
+    this.buildQuickChips();
+    this.updateBolus();
+    open('overlayBolus');
+  }
+
+  // the two static strips are built once per opening, not on every click
+  buildInsTabs() {
+    const rapid = Object.values(INSULINS).filter((i) => i.kind === 'rapid');
+    $('insTabs').innerHTML = rapid.map((ins) => `
+      <button data-ins="${ins.id}">
+        <b>${ins.name}</b>${ins.onset} min · peak ${ins.peak} min · ${(ins.duration / 60).toFixed(1)} h
+      </button>`).join('');
+  }
+
+  buildQuickChips() {
+    $('quickChips').innerHTML = [1, 2, 3, 5].map((v) => `<button data-add="${v}">+${v} U</button>`).join('')
+      + '<button data-add="0">reset</button>';
+  }
+
+  updateBolus() {
+    const st = this.game.state;
+    $('insTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.ins === this.bolusType));
+    $('bolusValue').textContent = this.bolusUnits.toFixed(1).replace('.0', '');
+    $('bolusConfirm').disabled = this.bolusUnits <= 0;
+
+    const ins = INSULINS[this.bolusType];
+    const sc = this.game.scenario;
+    $('curveCaption').textContent = `${this.bolusUnits > 0 ? this.bolusUnits.toFixed(1) + ' U · ' : ''}${ins.name} · onset ${ins.onset} min · peak ${ins.peak} min · ends ${(ins.duration / 60).toFixed(1)} h`;
+    requestAnimationFrame(() => drawBolusCurve($('bolusCurve'), ins, this.bolusUnits || 1));
+
+    const iobNow = iob(st);
+    const rate = glucoseRate(st, this.game.profile);
+    const warn = $('bolusWarn');
+    const msgs = [];
+    if (rate < -1.0) msgs.push('Glucose is falling. Insulin may still be doing its work; another dose here buys a low.');
+    if (iobNow >= 1.2) msgs.push(`${iobNow.toFixed(1)} U of insulin is still active (IOB). Reduce the new dose accordingly.`);
+    if (st.g < 90) msgs.push(`Glucose is ${Math.round(st.g)} mg/dL. A bolus at this level carries a low within one to two hours.`);
+    if (this.bolusUnits > 0 && this.bolusUnits * sc.profile.isf > st.g - 70 + 40) {
+      msgs.push(`The full effect of this dose is about ${Math.round(this.bolusUnits * sc.profile.isf)} mg/dL of drop. Current glucose is ${Math.round(st.g)}.`);
+    }
+    warn.hidden = msgs.length === 0;
+    warn.className = 'warn' + (rate < -1.0 || st.g < 80 ? ' bad' : '');
+    warn.textContent = msgs.join(' ');
+
+    this.renderCalc();
+  }
+
+  renderCalc() {
+    const st = this.game.state;
+    const p = this.game.profile;
+    if (!st) return;
+    const remainingCarbs = cob(st);
+    const carbDose = remainingCarbs / p.icr;
+    const correction = Math.max(0, (st.g - 120) / p.isf);
+    const activeIns = iob(st);
+    const total = Math.max(0, carbDose + correction - activeIns);
+    $('calcBody').innerHTML = `
+      <div class="calc-line"><span>Unabsorbed carbs (${Math.round(remainingCarbs)} g ÷ ${p.icr})</span><b>${carbDose.toFixed(1)} U</b></div>
+      <div class="calc-line"><span>Correction (${Math.round(st.g)} → 120 mg/dL ÷ ${p.isf})</span><b>${correction.toFixed(1)} U</b></div>
+      <div class="calc-line"><span>Active insulin (IOB)</span><b>−${activeIns.toFixed(1)} U</b></div>
+      <div class="calc-line total"><span>Rough need</span><b>${total.toFixed(1)} U</b></div>
+      <div class="calc-note">An estimate, not a prescription. Real needs shift with activity, stress, illness and individual factors. Try it here and see the difference.</div>`;
+  }
+
+  /* ==================== food ==================== */
+
+  buildFoodGrid() {
+    // the category strip only changes when the category does
+    const cats = $('foodCats');
+    if (cats.dataset.cat !== this.foodCat) {
+      cats.dataset.cat = this.foodCat;
+      cats.innerHTML = FOOD_CATEGORIES.map((c) => `<button data-cat="${c.id}" class="${c.id === this.foodCat ? 'active' : ''}">${c.label}</button>`).join('');
+    }
+    const list = FOODS.filter((f) => f.cat === this.foodCat);
+    const grid = $('foodGrid');
+    grid.innerHTML = list.map((f) => {
+      const n = this.picked[f.id] || 0;
+      return `<button class="food-card ${n ? 'picked' : ''}" data-food="${f.id}">
+        <span class="gi-badge ${giClass(f.gi)}">GI ${f.gi}</span>
+        <span class="fc-top"><span class="fc-emoji">${f.emoji}</span><span class="fc-name">${f.name}${n ? ` ×${n}` : ''}</span></span>
+        <span class="fc-macros"><span><b>${f.carbs * (n || 1)}</b> g carbs</span><span>${f.fat || 0}g fat</span></span>
+        <span class="fc-note">peak ~${mealPeakMinutes(f)} min${f.note ? ` · ${f.note}` : ''}</span>
+      </button>`;
+    }).join('');
+
+    const entries = Object.entries(this.picked);
+    let carbs = 0;
+    let giSum = 0;
+    for (const [id, n] of entries) {
+      const f = FOODS.find((x) => x.id === id);
+      if (!f) continue;
+      carbs += f.carbs * n;
+      giSum += f.gi * f.carbs * n;
+    }
+    $('foodCarbs').textContent = Math.round(carbs);
+    $('foodConfirm').disabled = carbs <= 0;
+    $('foodGiHint').textContent = carbs > 0 ? `average GI ${Math.round(giSum / carbs)} · ${giLabel(giSum / carbs)}` : 'Pick a food';
+  }
+
+  openFood() {
+    if (!this.game.state) return;
+    this.pauseForMenu();
+    this.picked = {};
+    this.foodCat = 'main';
+    this.buildFoodGrid();
+    open('overlayFood');
+  }
+
+  /* ==================== basal ==================== */
+
+  openBasal() {
+    if (!this.game.state) return;
+    this.pauseForMenu();
+    const sc = this.game.scenario;
+    const pump = sc.basalMode === 'pump';
+    $('basalPanel').hidden = !pump;
+    $('glarginePanel').hidden = pump;
+    $('basalTitle').textContent = pump ? 'Temporary basal rate' : 'Long-acting insulin';
+    $('basalText').textContent = pump
+      ? 'A pump delivers a steady hourly rate. You can change it temporarily for stress, illness or exercise. Stopping it entirely pushes glucose up within hours.'
+      : 'Long-acting insulin is taken once a day and spread across 24 hours. It is not the tool for correcting a meal rise.';
+    $('basalNow').textContent = pump
+      ? `${sc.profile.basalRate.toFixed(2)} U/h`
+      : `Glargine ${Math.round(sc.profile.basalRate * 24)} U / day`;
+    this.tempPercent = 100;
+    this.tempDur = 120;
+    this.glargineUnits = 0;
+    $('tempSlider').value = 100;
+    $('tempPercent').textContent = '100';
+    $('glargineValue').textContent = '0';
+    $('durChips').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.dur === '120'));
+    this.updateBasalWarn();
+    open('overlayBasal');
+  }
+
+  updateBasalWarn() {
+    const w = $('basalWarn');
+    const p = this.tempPercent;
+    let msg = '';
+    if (p === 0) msg = 'Stopping basal entirely will push glucose up sharply within two to three hours. Only consider it for a short window such as exercise.';
+    else if (p <= 40) msg = 'Below 40%, prolonged for hours, glucose will climb.';
+    else if (p >= 160) msg = 'Above 160% for hours creates a real risk of hypoglycemia.';
+    w.hidden = !msg;
+    w.textContent = msg;
+  }
+
+  /* ==================== guide ==================== */
+
+  openInfo() {
+    this.pauseForMenu();
+    $('infoBody').innerHTML = INFO.ins;
+    $('infoTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.tab === 'ins'));
+    open('overlayInfo');
+  }
+
+  /* ==================== end ==================== */
+
+  showEnd(res) {
+    const badge = $('gradeBadge');
+    badge.textContent = res.grade;
+    badge.className = 'grade-badge' + (res.grade === 'A' || res.grade === 'B' ? '' : res.grade === 'C' ? ' mid' : ' poor');
+    $('endScore').textContent = res.score;
+    $('endTitle').textContent = res.grade === 'A' ? 'A near-perfect day' : res.grade === 'B' ? 'A good day' : res.grade === 'C' ? 'A middling day' : 'A hard day';
+    $('endSub').textContent = `${res.scenario.title} · ${Math.round(res.minutes.total)} minutes simulated`;
+
+    const ms = res.minutes;
+    const pct = (v) => Math.round((v / ms.total) * 100);
+    $('endStats').innerHTML = `
+      <div class="end-stat good"><span>In range</span><b>${res.tir}<small>%</small></b></div>
+      <div class="end-stat ${ms.low ? 'bad' : ''}"><span>Low</span><b>${pct(ms.low)}<small>%</small></b></div>
+      <div class="end-stat ${ms.severe ? 'bad' : ''}"><span>Severe low</span><b>${ms.severe}<small>min</small></b></div>
+      <div class="end-stat ${ms.high + ms.vhigh > 120 ? 'warn' : ''}"><span>High</span><b>${pct(ms.high + ms.vhigh)}<small>%</small></b></div>
+      <div class="end-stat"><span>Total dose</span><b>${res.totalInsulin}<small>U</small></b></div>
+      <div class="end-stat ${res.stackEvents ? 'bad' : 'good'}"><span>Stacking</span><b>${res.stackEvents}<small>×</small></b></div>`;
+
+    $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}">${n.text}</li>`).join('');
+
+    open('overlayEnd');
+    requestAnimationFrame(() => drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin));
+  }
+
+  /* ==================== frame ==================== */
+
+  render() {
+    const game = this.game;
+    const st = game.state;
+    if (!st || !game.scenario) return;
+    const sc = game.scenario;
+    const clockMin = (sc.startMin + st.t) % 1440;
+
+    $('clock').textContent = fmt(clockMin);
+    $('phase').textContent = phaseOf(clockMin);
+    $('daybarFill').style.width = `${(st.t / sc.duration) * 100}%`;
+    $('scenName').textContent = `${sc.icon} ${sc.title}`;
+    $('scenSub').textContent = `${sc.rapid === 'fiasp' ? 'Ultra-rapid' : 'Rapid'} analogue · ${sc.basalMode === 'pump' ? 'pump' : 'long-acting'}`;
+
+    const score = game.score();
+    const scoreEl = $('score');
+    scoreEl.textContent = score;
+    scoreEl.className = 'score' + (score >= 70 ? '' : score >= 45 ? ' mid' : ' low');
+
+    // CGM
+    const gs = glucoseState(st.g);
+    const gColor = gs.key === 'range' ? 'var(--mint)' : gs.key === 'high' ? 'var(--amber)' : 'var(--red)';
+    const gEl = $('gValue');
+    gEl.textContent = Math.round(st.g);
+    gEl.style.color = gColor;
+
+    const series = st.series;
+    const ref = series[Math.max(0, series.length - 16)];
+    const rate = (st.g - ref.g) / Math.max(1, st.t - ref.t);
+    const tr = trendInfo(rate);
+    $('trendArrow').textContent = tr.arrow;
+    const chip = $('stateChip');
+    chip.textContent = gs.label;
+    chip.className = 'state-chip ' + gs.cls;
+    $('cgmTime').textContent = `${fmt(clockMin)} · ${tr.label}`;
+    $('rbDot').style.left = `${Math.max(0, Math.min(100, ((st.g - 40) / 260) * 100))}%`;
+    $('rbDot').style.background = gColor;
+
+    // IOB / COB
+    const iobV = iob(st);
+    const cobV = cob(st);
+    $('iobValue').innerHTML = `${iobV.toFixed(1)} <small>U</small>`;
+    $('cobValue').innerHTML = `${Math.round(cobV)} <small>g</small>`;
+
+    const actIns = insulinActivity(st);
+    const actCarb = carbRate(st);
+    // fixed references: 3 U/h of insulin action and 60 g/h of absorption fill the bar
+    $('insActLabel').textContent = `${(actIns * 60).toFixed(1)} U/h`;
+    $('carbActLabel').textContent = `${(actCarb * 60).toFixed(0)} g/h`;
+    $('insActBar').style.width = `${Math.min(100, ((actIns * 60) / 3) * 100)}%`;
+    $('carbActBar').style.width = `${Math.min(100, ((actCarb * 60) / 60) * 100)}%`;
+
+    // basal
+    const pump = sc.basalMode === 'pump';
+    if (pump) {
+      const temp = st.tempBasal && st.t < st.tempBasal.until ? st.tempBasal : null;
+      const eff = sc.profile.basalRate * (temp ? temp.percent / 100 : 1);
+      $('basalValue').textContent = `${eff.toFixed(2)} U/h`;
+      const tag = $('tempBasalTag');
+      tag.hidden = !temp;
+      if (temp) tag.textContent = `${temp.percent}% · ${Math.max(0, Math.round((temp.until - st.t) / 6) / 10)} h`;
+      $('basalBtnSub').textContent = 'Temporary rate';
+    } else {
+      $('basalValue').textContent = `Glargine ${Math.round(sc.profile.basalRate * 24)} U`;
+      $('tempBasalTag').hidden = true;
+      $('basalBtnSub').textContent = 'Long-acting';
+    }
+
+    // active doses
+    const doses = st.doses
+      .filter((d) => INSULINS[d.type] && INSULINS[d.type].kind === 'rapid' && fractionUsed(INSULINS[d.type], st.t - d.t0) < 0.97)
+      .slice(-3)
+      .reverse();
+    $('doseList').innerHTML = doses.map((d) => {
+      const ins = INSULINS[d.type];
+      const used = fractionUsed(ins, st.t - d.t0);
+      const left = Math.round((1 - used) * ins.duration);
+      return `<div class="dose-item">
+        <span class="dt">${fmt(sc.startMin + d.t0)}</span>
+        <span class="du">${d.units} U</span>
+        <span class="dbar"><i style="width:${((1 - used) * 100).toFixed(0)}%"></i></span>
+        <span class="dt">${left} min</span>
+      </div>`;
+    }).join('');
+
+    // effect chips
+    const active = st.effects.filter((e) => st.t >= e.from && st.t < e.to);
+    const chipKey = active.map((e) => e.label + e.type).join('|') + (pump && st.tempBasal && st.t < st.tempBasal.until ? '|temp' : '');
+    if (chipKey !== this.lastChipKey) {
+      this.lastChipKey = chipKey;
+      const items = active.map((e) => {
+        const kind = e.type === 'exercise' ? 'good' : e.type === 'sens' ? 'bad' : 'warn';
+        return `<span class="chip ${kind}"><i></i>${e.label || e.type}</span>`;
+      });
+      if (pump && st.tempBasal && st.t < st.tempBasal.until) {
+        items.push(`<span class="chip"><i></i>Temporary basal ${st.tempBasal.percent}%</span>`);
+      }
+      $('chips').innerHTML = items.join('');
+    }
+
+    // timeline
+    if (game.logs.length !== this.lastLogCount) {
+      this.lastLogCount = game.logs.length;
+      const list = $('log');
+      list.innerHTML = game.logs.slice(-40).reverse().map((l) => `
+        <li class="${l.type}">
+          <span class="lt">${fmt(sc.startMin + l.t)}</span>
+          <span class="msg">${l.icon ? l.icon + ' ' : ''}${l.text}</span>
+        </li>`).join('');
+      $('logCount').textContent = game.logs.length;
+    }
+
+    // chart
+    const now = performance.now();
+    if (now - this.lastChart > 100) {
+      this.lastChart = now;
+      this.chart.setScenario(sc, game.profile);
+      this.chart.lastState = st;
+      this.chart.lastPrediction = game.prediction;
+      this.chart.render();
+
+      let inR = 0;
+      let sum = 0;
+      for (const p of series) {
+        if (p.g >= 70 && p.g <= 180) inR += 1;
+        sum += p.g;
+      }
+      const tir = Math.round((inR / series.length) * 100);
+      const avg = Math.round(sum / series.length);
+      $('chartFoot').innerHTML = `
+        <span>In range <b>${tir}%</b></span><span class="foot-sep"></span>
+        <span>Average <b>${avg}</b> mg/dL</span><span class="foot-sep"></span>
+        <span>Active insulin <b>${iobV.toFixed(1)} U</b></span><span class="foot-sep"></span>
+        <span>Absorption <b>${(actCarb * 60).toFixed(1)} g/h</b></span>`;
+    }
+  }
+}

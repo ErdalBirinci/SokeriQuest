@@ -1,0 +1,11 @@
+# Freebuff project marker, not part of the site
+.freebuff/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# editor
+.vscode/
+.idea/
