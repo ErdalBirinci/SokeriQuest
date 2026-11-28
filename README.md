@@ -60,10 +60,10 @@ here.
 
 ## What is simulated
 
-Ten scenarios, each one day long (1440 simulated minutes), each with a different
+Eleven scenarios, each one day long (1440 simulated minutes), each with a different
 lesson: the first day, a late fatty dinner, a stressful workday, a sick day, a training
 day, a restaurant night, a dawn rise with no food involved, a night out with alcohol, a
-slow stomach (gastroparesis), and a night shift.
+slow stomach (gastroparesis), a night shift, and a pump failure with ketones.
 
 The model (`js/model.js`, documented in [MODEL.md](MODEL.md)) tracks:
 

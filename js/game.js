@@ -341,6 +341,7 @@ export class Game {
       nightOut: 'Alcohol switches the liver off for hours. The low arrives after you stop paying attention, which is why the bed check matters more than the last drink.',
       slowStomach: 'When the stomach is slow, the dose has to be split: some up front, some when the food actually arrives. One large dose cannot cover both ends.',
       shiftWork: 'The clock moved but the body did not. Night-shift glucose is hardest in the hours that used to be sleep.',
+      pumpFailure: 'A pump with a blocked set delivers nothing, and it reports no error. High and rising plus a pump means ketones, a new site and insulin by pen — not another bolus into the same dead site.',
     };
     if (tail[this.scenario.id]) notes.push({ kind: 'note', text: tail[this.scenario.id] });
 
