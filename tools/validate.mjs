@@ -121,7 +121,7 @@ export function validate() {
 /** Leftover Turkish letters or words anywhere in content or markup. */
 const TURKISH_LETTERS = /[ğĞışİŞçÇöÖüÜ]/;
 const TURKISH_WORDS = /\b(ve|için|bir|ile|gibi|ancak|değil|şeker|yemek|sabah|akşam)\b/;
-const TEXT_FILES = ['js/data.js', 'js/ui.js', 'game.html', 'index.html', 'trainer.html', 'js/trainer.js', 'README.md'];
+const TEXT_FILES = ['js/data.js', 'js/ui.js', 'game.html', 'index.html', 'trainer.html', 'js/trainer.js', 'accuracy.html', 'README.md'];
 
 export function languageProblems() {
   const problems = [];

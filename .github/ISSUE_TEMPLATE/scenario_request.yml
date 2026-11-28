@@ -1,0 +1,52 @@
+name: Scenario idea
+description: A day the simulation should teach
+labels: [scenario]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A new scenario is a day, a mechanism and a decision the player can get wrong in
+        an interesting way. The best proposals name the mechanism and the mistake, not
+        just the situation.
+  - type: input
+    id: title
+    attributes:
+      label: Working title
+      placeholder: Night shift
+    validations:
+      required: true
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: What physiology does the day teach?
+      description: e.g. "alcohol suppresses hepatic glucose output, so the low arrives hours after the last drink"
+    validations:
+      required: true
+  - type: textarea
+    id: mistake
+    attributes:
+      label: What mistake should the player be able to make?
+      description: The mistake is the lesson. If nothing can go wrong, the day is a slideshow.
+    validations:
+      required: true
+  - type: textarea
+    id: timeline
+    attributes:
+      label: Rough timeline
+      placeholder: |
+        20:00 dinner, 23:00 drinks, 01:00 bed check, 03:00 low
+  - type: dropdown
+    id: delivery
+    attributes:
+      label: Insulin delivery
+      options:
+        - Pump
+        - Injections (basal + bolus)
+        - Either
+    validations:
+      required: true
+  - type: input
+    id: sources
+    attributes:
+      label: Sources (optional)
+      description: A guideline or paper that supports the mechanism, if you have one.
