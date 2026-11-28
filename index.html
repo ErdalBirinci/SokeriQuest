@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SokeriQuest — A 24-hour glucose simulation</title>
+<meta name="description" content="Practice the day before it happens. A browser simulation of insulin timing, fast and slow carbs, stress, illness and exercise — with a real pharmacokinetic engine." />
+<link rel="stylesheet" href="css/landing.css" />
+<script>
+  /* Progressive enhancement. Sections only start hidden once JS is running, and the
+     timer below un-hides them again if the module never registers its observer. */
+  document.documentElement.classList.add('has-js');
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (!document.documentElement.classList.contains('anim-ready')) {
+        document.documentElement.classList.remove('has-js');
+      }
+    }, 500);
+  });
+</script>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="nav" id="nav">
+  <div class="nav-inner">
+    <a class="brand" href="./index.html">
+      <span class="brand-mark" aria-hidden="true"><i></i></span>
+      <span class="brand-name">SokeriQuest</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#why">Why</a>
+      <a href="#model">The engine</a>
+      <a href="#scenarios">Scenarios</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <a class="btn btn-dark btn-sm" href="game.html">Play the demo <span class="arr">→</span></a>
+  </div>
+</header>
+
+<main>
+
+  <!-- ───────────────────────── HERO ───────────────────────── -->
+  <section class="hero">
+    <div class="hero-bg" aria-hidden="true">
+      <span class="wash wash-mint"></span>
+      <span class="wash wash-peach"></span>
+      <span class="wash wash-lilac"></span>
+    </div>
+
+    <div class="shell hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot"></span>Glucose simulation · 24 hours · Free</p>
+        <h1>Practice the day<br /><em>before</em> it happens.</h1>
+        <p class="lead">
+          SokeriQuest is a browser simulation of one full day with type&nbsp;1 diabetes.
+          Three meals, a late dinner, a fever, a workout. Match rapid insulin to fast and
+          slow carbs — and watch the two curves meet, or miss.
+        </p>
+        <div class="cta-row">
+          <a class="btn btn-dark btn-lg" href="game.html">Play the demo <span class="arr">→</span></a>
+          <a class="btn btn-ghost btn-lg" href="#model">See the engine</a>
+        </div>
+        <ul class="hero-meta">
+          <li>No account</li>
+          <li>No install</li>
+          <li>6 scenarios</li>
+        </ul>
+      </div>
+
+      <div class="hero-scene" id="heroScene">
+        <div class="scene">
+          <div class="scene-plate" aria-hidden="true"></div>
+
+          <div class="float-chip chip-time" data-depth="70">
+            <span class="chip-dot"></span>08:42 · simulated
+          </div>
+
+          <div class="glass-card" data-depth="0">
+            <div class="gc-head">
+              <span class="gc-live"><i></i>Live preview</span>
+              <span class="gc-clock">Day 1 · 24 h</span>
+            </div>
+
+            <div class="gc-value">
+              <span class="gc-num">142</span>
+              <span class="gc-unit">mg/dL</span>
+              <span class="gc-trend" aria-label="rising slowly">↗</span>
+            </div>
+            <div class="gc-state">In range</div>
+
+            <svg class="gc-chart" viewBox="0 0 600 170" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="gcArea" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10c79a" stop-opacity=".28" />
+                  <stop offset="100%" stop-color="#10c79a" stop-opacity="0" />
+                </linearGradient>
+                <linearGradient id="gcLine" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#0e9f7e" />
+                  <stop offset="100%" stop-color="#17d3a4" />
+                </linearGradient>
+              </defs>
+              <rect x="0" y="74" width="600" height="68" fill="#10c79a" opacity=".07" />
+              <line x1="0" y1="74" x2="600" y2="74" stroke="#0e9f7e" stroke-opacity=".25" stroke-dasharray="3 5" />
+              <line x1="0" y1="142" x2="600" y2="142" stroke="#0e9f7e" stroke-opacity=".25" stroke-dasharray="3 5" />
+              <path class="gc-area" d="M0,116 C40,114 60,110 85,104 C110,97 120,80 150,78 C180,76 200,86 230,92 C265,99 300,110 340,116 C380,122 420,118 460,114 C510,110 560,108 600,107 L600,170 L0,170 Z" fill="url(#gcArea)" />
+              <path class="gc-line" d="M0,116 C40,114 60,110 85,104 C110,97 120,80 150,78 C180,76 200,86 230,92 C265,99 300,110 340,116 C380,122 420,118 460,114 C510,110 560,108 600,107" fill="none" stroke="url(#gcLine)" stroke-width="3" stroke-linecap="round" />
+              <path d="M600,107 C620,110 640,104 660,96" transform="translate(-60 0)" fill="none" stroke="#7b8890" stroke-width="2.4" stroke-dasharray="5 6" stroke-linecap="round" />
+              <circle cx="470" cy="114" r="6.5" fill="#fff" stroke="#10c79a" stroke-width="3" />
+              <circle class="pulse" cx="470" cy="114" r="11" fill="none" stroke="#10c79a" stroke-width="2" opacity=".4" />
+            </svg>
+
+            <div class="gc-rows">
+              <div class="gc-row"><span>Insulin on board</span><b>2.4 U</b></div>
+              <div class="gc-row"><span>Carbs on board</span><b>38 g</b></div>
+            </div>
+          </div>
+
+          <div class="float-chip chip-insulin" data-depth="90">
+            <span class="pill pill-violet"></span>Aspart · peak 70 min
+          </div>
+          <div class="float-chip chip-carb" data-depth="120">
+            <span class="pill pill-amber"></span>+48 g carbs
+          </div>
+          <div class="float-chip chip-range" data-depth="55">
+            70–180 target
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="shell">
+      <ul class="stat-strip reveal">
+        <li><b data-count="1440">1,440</b><span>simulated minutes per day</span></li>
+        <li><b data-count="5">5</b><span>insulin action profiles</span></li>
+        <li><b data-count="26">26</b><span>foods with real glycemic index</span></li>
+        <li><b data-count="6">6</b><span>playable scenarios</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── WHY ───────────────────────── -->
+  <section class="section" id="why">
+    <div class="shell">
+      <div class="split">
+        <div class="split-copy reveal">
+          <p class="eyebrow"><span class="dot"></span>Why we built it</p>
+          <h2>Reading about insulin peaks doesn't stop a 3&nbsp;a.m. low.</h2>
+          <p class="body-lg">
+            A curve in a leaflet is a shape. A curve at 23:40 — pizza in your stomach,
+            a workout behind you, a correction from two hours ago — is a decision.
+            The gap between those two things is where timing errors live.
+          </p>
+          <p class="body-lg">
+            SokeriQuest turns that gap into a day you can play, pause and replay.
+            Not a quiz about units. A clock that keeps running.
+          </p>
+        </div>
+
+        <div class="stack reveal" aria-label="Common timing mistakes">
+          <article class="quote-card">
+            <span class="qc-mark">01</span>
+            <p>“You know one unit drops you 45 mg/dL. You still don't know <b>when</b>.”</p>
+          </article>
+          <article class="quote-card">
+            <span class="qc-mark">02</span>
+            <p>“You counted the carbs. The fat delayed them by two hours.”</p>
+          </article>
+          <article class="quote-card">
+            <span class="qc-mark">03</span>
+            <p>“The correction felt right. Three hours later it was a hypo.”</p>
+          </article>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── FEATURES ───────────────────────── -->
+  <section class="section section-tight">
+    <div class="shell">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="dot"></span>One engine, two clocks</p>
+        <h2>Every dose and every bite is a curve in time.</h2>
+        <p class="body-lg narrow">
+          The simulator puts both curves on the same axis, then makes you move them
+          with the only tools a real day gives you: a dose, a meal, a temporary rate.
+        </p>
+      </div>
+
+      <div class="features">
+        <article class="feature reveal tilt">
+          <div class="fi fi-mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17c3.5 0 4.5-11 8-11s4 8 7 8 3-3 3-3"/><path d="M3 21h18"/></svg>
+          </div>
+          <h3>Pharmacokinetics, not a timer</h3>
+          <p>Every insulin has an onset, a peak and a tail. Insulin on board is the unspent
+            area under that curve — so stacking is something you can see, not something
+            you're told about.</p>
+          <span class="feat-foot">Aspart · 15 / 70 / 300 min</span>
+        </article>
+
+        <article class="feature reveal tilt">
+          <div class="fi fi-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8a3 3 0 0 0 6 0V3"/><path d="M10 11v10"/><path d="M17 3c-1.5 2-2 4-2 6s.5 3 2 3 2-1 2-3-.5-4-2-6Z"/><path d="M17 12v9"/></svg>
+          </div>
+          <h3>Food that arrives late</h3>
+          <p>Glycemic index sets the speed. Fat and protein set the delay. Pizza peaks twice;
+            lentil soup barely peaks at all. The same 60 grams can be two different days.</p>
+          <span class="feat-foot">GI 30 → 100 · fat delays emptying</span>
+        </article>
+
+        <article class="feature reveal tilt">
+          <div class="fi fi-violet" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 4 14h6l-1 7 9-11h-6l1-7Z"/></svg>
+          </div>
+          <h3>Life gets a vote</h3>
+          <p>Cortisol before a presentation, a fever, a hard training session. Sensitivity
+            shifts while you play, so some highs have nothing to do with what you ate.</p>
+          <span class="feat-foot">stress · illness · exercise</span>
+        </article>
+
+        <article class="feature reveal tilt">
+          <div class="fi fi-ink" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3-4 3 3 4-6"/></svg>
+          </div>
+          <h3>A debrief that names it</h3>
+          <p>Time in range, hypo minutes, stacking events — plus the one habit that would
+            have changed the day. Numbers first, advice second.</p>
+          <span class="feat-foot">scored on outcome, not obedience</span>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── HOW ───────────────────────── -->
+  <section class="section section-tight" id="how">
+    <div class="shell">
+      <div class="section-head center reveal">
+        <p class="eyebrow"><span class="dot"></span>How it plays</p>
+        <h2>Six minutes, one day, three moves.</h2>
+      </div>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step-n">01</span>
+          <h3>Choose a day</h3>
+          <p>A guided first day, a late dinner at 21:30, a presentation, a fever, two workouts,
+            or a restaurant night. Each one has its own insulin profile and its own trap.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-n">02</span>
+          <h3>Play it minute by minute</h3>
+          <p>Bolus, eat, adjust the basal, wait. The clock runs at 1× to 4×, and every choice
+            lands on the same glucose line. Pause whenever you want to think.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-n">03</span>
+          <h3>Read the debrief</h3>
+          <p>Percent in range, the hypo you didn't see coming, the correction you stacked.
+            Replay the same day and try to beat your own line.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── MODEL ───────────────────────── -->
+  <section class="section model-section" id="model">
+    <div class="shell">
+      <div class="model-panel reveal">
+        <div class="model-copy">
+          <p class="eyebrow"><span class="dot"></span>The engine</p>
+          <h2>Look inside the curve.</h2>
+          <p class="body-lg">
+            This is the actual model the game runs on — not an illustration.
+            Pick an insulin and watch the action profile and its remaining insulin on board.
+          </p>
+
+          <div class="ins-tabs" id="insTabs" role="tablist" aria-label="Insulin profile"></div>
+
+          <dl class="model-stats" id="modelStats">
+            <div><dt>Onset</dt><dd data-stat="onset">—</dd></div>
+            <div><dt>Peak</dt><dd data-stat="peak">—</dd></div>
+            <div><dt>Duration</dt><dd data-stat="duration">—</dd></div>
+            <div><dt>IOB at 2 h</dt><dd data-stat="iob">—</dd></div>
+          </dl>
+
+          <p class="model-note" id="modelNote"></p>
+        </div>
+
+        <div class="model-chart-wrap">
+          <svg id="modelChart" viewBox="0 0 560 300" role="img" aria-label="Insulin action curve"></svg>
+          <div class="chart-legend" id="chartLegend">
+            <span><i class="l-mint"></i>Selected</span>
+            <span><i class="l-ghost"></i>Other profiles</span>
+            <span><i class="l-dash"></i>Peak</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── SCENARIOS ───────────────────────── -->
+  <section class="section" id="scenarios">
+    <div class="shell">
+      <div class="section-head reveal">
+        <p class="eyebrow"><span class="dot"></span>Six days</p>
+        <h2>Same physiology. Different weather.</h2>
+        <p class="body-lg narrow">Each scenario changes the insulin profile and what the day throws at you.</p>
+      </div>
+
+      <div class="scen-grid" id="landingScenarios"></div>
+
+      <div class="scen-cta reveal">
+        <a class="btn btn-dark btn-lg" href="game.html">Start with the first day <span class="arr">→</span></a>
+        <span class="scen-cta-note">Guided · about six minutes</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── FAQ ───────────────────────── -->
+  <section class="section section-tight" id="faq">
+    <div class="shell faq-grid">
+      <div class="faq-head reveal">
+        <p class="eyebrow"><span class="dot"></span>Questions</p>
+        <h2>Before you start.</h2>
+        <p class="body-lg">Short answers. The long answer is a simulated day.</p>
+      </div>
+
+      <div class="faq-list reveal">
+        <details class="faq" open>
+          <summary>Is this medical advice?<span class="pm"></span></summary>
+          <p>No. SokeriQuest is an educational simulation. Doses, insulin sensitivity and carb
+            ratios are illustrative, not personalised. For real treatment decisions, follow the
+            plan from your diabetes team.</p>
+        </details>
+        <details class="faq">
+          <summary>Do I need an account?<span class="pm"></span></summary>
+          <p>No. There is no sign-up, no server and no tracking. Everything runs in your browser
+            and disappears when you close the tab.</p>
+        </details>
+        <details class="faq">
+          <summary>How long does one day take?<span class="pm"></span></summary>
+          <p>The simulation covers 1,440 minutes. At 1× speed that is roughly six real minutes;
+            at 4× you can finish a day in about ninety seconds. You can pause at any moment.</p>
+        </details>
+        <details class="faq">
+          <summary>What do I need to run it?<span class="pm"></span></summary>
+          <p>A browser. The game is plain HTML, CSS and JavaScript with no dependencies.
+            It works with a mouse, a keyboard or touch.</p>
+        </details>
+        <details class="faq">
+          <summary>Can I use it in a classroom?<span class="pm"></span></summary>
+          <p>Yes. It is free, needs no login, and every screen is designed to be readable on a
+            projector. The debrief gives you a concrete thing to discuss.</p>
+        </details>
+        <details class="faq">
+          <summary>Why does the chart look like that?<span class="pm"></span></summary>
+          <p>Because it is a model, not a recording. Insulin action uses an onset–peak–duration
+            profile; carbs move through a stomach and an intestine compartment. The engine
+            section above shows the real curves.</p>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────────────────── CTA ───────────────────────── -->
+  <section class="section cta-section">
+    <div class="shell">
+      <div class="cta-card reveal">
+        <div class="cta-copy">
+          <h2>Your first day takes six minutes.</h2>
+          <p>Then you'll know why the 22:00 pizza was still climbing at 01:00.</p>
+          <a class="btn btn-dark btn-lg" href="game.html">Start the simulation <span class="arr">→</span></a>
+        </div>
+        <div class="cta-art" aria-hidden="true">
+          <span class="ring r1"></span>
+          <span class="ring r2"></span>
+          <span class="ring r3"></span>
+          <span class="cta-dot d1"></span>
+          <span class="cta-dot d2"></span>
+          <span class="cta-dot d3"></span>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="shell footer-inner">
+    <div class="footer-brand">
+      <span class="brand-mark small" aria-hidden="true"><i></i></span>
+      <div>
+        <b>SokeriQuest</b>
+        <span>A glucose simulation for learning.</span>
+      </div>
+    </div>
+    <nav class="footer-links" aria-label="Footer">
+      <a href="game.html">Play</a>
+      <a href="#model">Engine</a>
+      <a href="#scenarios">Scenarios</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+  </div>
+  <div class="shell footer-fine">
+    <p>Educational use only. Not a medical device and not a substitute for individual medical advice.</p>
+    <p>Built with plain HTML, CSS and JavaScript.</p>
+  </div>
+</footer>
+
+<script type="module" src="js/landing.js"></script>
+</body>
+</html>
