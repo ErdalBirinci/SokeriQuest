@@ -23,20 +23,21 @@ jobs:
         with:
           node-version: '24'
 
-      # each check runs even if an earlier one failed, so the run shows all three
+      # `if: always()` on each step keeps all three running after a failure, and
+      # leaves the failing step red in the run view instead of hiding it behind
+      # continue-on-error
       - name: Model and engine tests
         id: test
-        continue-on-error: true
         run: npm test
 
       - name: Scenario content
         id: validate
-        continue-on-error: true
+        if: always()
         run: npm run validate
 
       - name: Winnability audit
         id: audit
-        continue-on-error: true
+        if: always()
         run: npm run audit
 
       - name: Result
