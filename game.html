@@ -6,8 +6,12 @@
 <title>SokeriQuest — Play the simulation</title>
 <meta name="description" content="A 24-hour glucose simulation. Match rapid insulin to fast and slow carbs and keep the line between 70 and 180 mg/dL." />
 <link rel="stylesheet" href="css/style.css" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#070c13" />
 </head>
 <body>
+<a class="skip" href="#simBoard">Skip to the simulation</a>
 <div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
 
 <div class="app" id="app">
@@ -42,9 +46,18 @@
         <button data-speed="2">2×</button>
         <button data-speed="4">4×</button>
       </div>
-      <button id="btnInfo" class="icon-btn wide" title="Guide">Guide</button>
+      <button id="btnInfo" class="icon-btn wide" title="Guide" aria-label="Open the guide">Guide</button>
     </div>
   </header>
+
+  <div class="coach" id="coach" hidden>
+    <div class="coach-dots" id="coachDots"></div>
+    <p class="coach-text" id="coachText"></p>
+    <div class="coach-actions">
+      <button class="tiny-btn" id="coachSkip">Skip</button>
+      <button class="tiny-btn active" id="coachNext">Next</button>
+    </div>
+  </div>
 
   <div class="situation">
     <div class="situation-left">
@@ -54,7 +67,7 @@
     <div class="chips" id="chips"></div>
   </div>
 
-  <main class="board">
+  <main class="board" id="simBoard">
     <section class="panel chart-panel">
       <div class="chart-head">
         <div class="legend">
@@ -85,8 +98,8 @@
           <span class="unit">mg/dL</span>
         </div>
         <div class="cgm-tags">
-          <span class="trend" id="trendArrow">→</span>
-          <span class="state-chip" id="stateChip">In range</span>
+          <span class="trend" id="trendArrow" aria-hidden="true">→</span>
+          <span class="state-chip" id="stateChip" role="status">In range</span>
         </div>
         <div class="rangebar">
           <i class="rb-seg rb-low"></i><i class="rb-seg rb-ok"></i><i class="rb-seg rb-high"></i>
@@ -328,11 +341,13 @@
     </div>
     <div class="end-grid" id="endStats"></div>
     <div class="end-chart"><svg id="endChart"></svg></div>
+    <p class="end-ghost" id="endGhost" hidden></p>
     <div class="end-notes">
       <h3>What this day taught</h3>
       <ul id="endNotes"></ul>
     </div>
     <div class="modal-actions">
+      <button class="btn ghost" id="endShare">Copy link to this day</button>
       <button class="btn ghost" id="endSelect">Scenarios</button>
       <button class="btn primary" id="endRetry">Play again</button>
     </div>
@@ -340,5 +355,6 @@
 </div>
 
 <script type="module" src="js/main.js"></script>
+<script type="module" src="js/pwa.js"></script>
 </body>
 </html>

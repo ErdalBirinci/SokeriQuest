@@ -1,0 +1,19 @@
+{
+  "name": "SokeriQuest — glucose simulation",
+  "short_name": "SokeriQuest",
+  "description": "A 24-hour simulation of insulin timing, carbohydrates, stress, illness and exercise.",
+  "start_url": "./game.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#070c13",
+  "theme_color": "#070c13",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

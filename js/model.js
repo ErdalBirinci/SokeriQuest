@@ -117,6 +117,8 @@ export function activitySamples(ins, units, horizonMin = null, stepMin = 3) {
 /* ---------- state ---------- */
 
 export function createState(profile) {
+  // injected basal replaces the pump: running both would double the basal insulin
+  const injected = profile.basalMode === 'injection';
   const state = {
     t: 0,
     g: profile.startGlucose,
@@ -124,7 +126,8 @@ export function createState(profile) {
     doses: [],
     meals: [],
     effects: [],
-    basalInfusion: profile.basalRate / 60,
+    basalMode: injected ? 'injection' : 'pump',
+    basalInfusion: injected ? 0 : profile.basalRate / 60,
     tempBasal: null,
     nextId: 1,
   };
@@ -322,10 +325,12 @@ function computeRates(state, profile) {
 /* ---------- integration ---------- */
 
 function substep(state, profile, dt) {
-  // pump-like basal lag, tau = 45 min
+  // pump-like basal lag, tau = 45 min. With an injection there is no pump:
+  // the glargine dose on board is the whole basal supply.
+  const pumpRate = state.basalMode === 'injection' ? 0 : profile.basalRate / 60;
   const target = state.tempBasal && state.t < state.tempBasal.until
-    ? (profile.basalRate / 60) * (state.tempBasal.percent / 100)
-    : profile.basalRate / 60;
+    ? pumpRate * (state.tempBasal.percent / 100)
+    : pumpRate;
   state.basalInfusion += (target - state.basalInfusion) * Math.min(1, dt / 45);
 
   // gut compartments

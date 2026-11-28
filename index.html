@@ -6,6 +6,9 @@
 <title>SokeriQuest — A 24-hour glucose simulation</title>
 <meta name="description" content="Practice the day before it happens. A browser simulation of insulin timing, fast and slow carbs, stress, illness and exercise — with a real pharmacokinetic engine." />
 <link rel="stylesheet" href="css/landing.css" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<meta name="theme-color" content="#f6f4ef" />
 <script>
   /* Progressive enhancement. Sections only start hidden once JS is running, and the
      timer below un-hides them again if the module never registers its observer. */
@@ -408,5 +411,6 @@
 </footer>
 
 <script type="module" src="js/landing.js"></script>
+<script type="module" src="js/pwa.js"></script>
 </body>
 </html>

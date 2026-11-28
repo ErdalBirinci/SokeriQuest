@@ -4,6 +4,7 @@
 
 import * as M from './model.js';
 import { FOOD_MAP, SCENARIOS } from './data.js';
+import { explainLows } from './review.js';
 
 export class Game {
   constructor() {
@@ -32,6 +33,8 @@ export class Game {
     this.result = null;
     this.fired = new Set();
     this.logs = [];
+    this.actions = [];
+    this.silent = false;
   }
 
   /* ---------- setup ---------- */
@@ -41,6 +44,7 @@ export class Game {
     this.scenario = scenario;
     this.profile = {
       ...scenario.profile,
+      basalMode: scenario.basalMode,
       carbGain: 4.0 * (70 / scenario.profile.weight),
     };
     this.state = M.createState(this.profile);
@@ -149,6 +153,7 @@ export class Game {
     const rate = M.glucoseRate(this.state, this.profile);
     const ins = M.INSULINS[insulinId];
 
+    this.record({ k: 'bolus', u: units, ins: insulinId });
     M.addBolus(this.state, units, insulinId);
     this.lastBolusAt = this.state.t;
     this.totalInsulin += units;
@@ -168,6 +173,7 @@ export class Game {
 
   eat(items) {
     if (!this.state) return null;
+    this.record({ k: 'eat', items: items.map((it) => [it.food, it.n || 1]) });
     let carbs = 0;
     const names = [];
     for (const it of items) {
@@ -198,6 +204,7 @@ export class Game {
 
   tempBasal(percent, durMin) {
     if (!this.state) return;
+    this.record({ k: 'temp', p: percent, d: durMin });
     M.setTempBasal(this.state, percent, durMin);
     this.log('note', `Temporary basal ${percent}% · ${durMin / 60} h`, '⚙️');
     this.recomputePrediction();
@@ -206,6 +213,7 @@ export class Game {
 
   basalInjection(units) {
     if (!this.state || units <= 0) return;
+    this.record({ k: 'glar', u: units });
     M.addBasalInjection(this.state, units, 'glarjin');
     this.totalInsulin += units;
     this.log('ins', `Long-acting ${units} U`, '💧');
@@ -221,13 +229,18 @@ export class Game {
     this.emit('change');
   }
 
-  applyOption(opt) {
+  applyOption(opt, ev = null) {
     if (!opt) return;
+    this.record({ k: 'opt', id: ev ? ev.id : null, i: ev ? ev.options.indexOf(opt) : 0 });
+    // the option already records everything it does; keep the inner calls quiet
+    const wasSilent = this.silent;
+    this.silent = true;
     if (opt.eat) this.eat(opt.eat);
     if (opt.effect) this.applyEffect(opt.effect);
     if (opt.effect2) this.applyEffect(opt.effect2);
     if (opt.tempBasal) this.tempBasal(opt.tempBasal.percent, opt.tempBasal.dur);
     if (opt.danger) this.log('bad', 'Low left untreated', '⚠️');
+    this.silent = wasSilent;
     this.status = 'running';
     this.recomputePrediction();
     this.emit('change');
@@ -242,6 +255,12 @@ export class Game {
   }
 
   /* ---------- log & results ---------- */
+
+  /** Every decision, in order — this is what a shared link stores. */
+  record(action) {
+    if (!this.state || this.silent) return;
+    this.actions.push({ t: this.state.t, ...action });
+  }
 
   log(type, text, icon = '') {
     this.logs.push({
@@ -275,6 +294,9 @@ export class Game {
     if (this.preBoluses > 0) notes.push({ kind: 'good', text: `You bolused before the meal ${this.preBoluses} times. Matching the two peaks is the single most useful habit.` });
     if (this.stackEvents > 0) notes.push({ kind: 'bad', text: `You dosed on top of active insulin ${this.stackEvents} times. Counting IOB prevents most delayed lows.` });
 
+    // the causal pass: name the decision behind the worst low, not the number
+    notes.push(...explainLows(this.state, { startMin: this.scenario.startMin, limit: 2 }));
+
     const tail = {
       firstDay: 'The core lesson: the glucose line is the difference between two curves — insulin action and carb absorption. Getting them to meet matters more than the size of the dose.',
       lateDinner: 'With a late, fatty meal, one bolus rarely covers the tail. Giving part of the dose 1.5–2 hours later (a split bolus) flattens the second peak.',
@@ -294,6 +316,7 @@ export class Game {
       notes,
       series: this.state.series,
       scenario: this.scenario,
+      actions: this.actions.slice(),
     };
     this.status = 'ended';
     this.emit('end', this.result);

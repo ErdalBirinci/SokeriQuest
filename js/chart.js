@@ -339,7 +339,7 @@ export function drawBolusCurve(canvas, ins, units) {
 }
 
 /** End-of-day summary chart. */
-export function drawDayChart(svg, series, duration, startMin) {
+export function drawDayChart(svg, series, duration, startMin, ghost = null) {
   if (!svg) return;
   const w = svg.clientWidth || 640;
   const h = svg.clientHeight || 110;
@@ -355,6 +355,11 @@ export function drawDayChart(svg, series, duration, startMin) {
   parts.push(`<rect x="${left}" y="${Y(180)}" width="${plotW}" height="${Y(70) - Y(180)}" fill="rgba(62,224,176,0.06)"/>`);
   for (const v of [70, 180]) {
     parts.push(`<line x1="${left}" y1="${Y(v)}" x2="${left + plotW}" y2="${Y(v)}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="2 4"/>`);
+  }
+  if (ghost && ghost.length) {
+    let gd = '';
+    ghost.forEach((p, i) => { gd += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });
+    parts.push(`<path d="${gd}" fill="none" stroke="#9b8cff" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.85" stroke-linejoin="round"/>`);
   }
   let d = '';
   series.forEach((p, i) => { d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });

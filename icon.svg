@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="SokeriQuest">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1a26"/>
+      <stop offset="1" stop-color="#061019"/>
+    </linearGradient>
+    <linearGradient id="line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#3ee0b0"/>
+      <stop offset="1" stop-color="#9b8cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#tile)"/>
+  <rect x="96" y="176" width="320" height="160" rx="24" fill="#3ee0b0" opacity="0.08"/>
+  <line x1="96" y1="176" x2="416" y2="176" stroke="#3ee0b0" stroke-opacity="0.35" stroke-width="4" stroke-dasharray="10 12"/>
+  <line x1="96" y1="336" x2="416" y2="336" stroke="#3ee0b0" stroke-opacity="0.35" stroke-width="4" stroke-dasharray="10 12"/>
+  <path d="M96 300 C 140 300, 156 208, 196 208 S 250 292, 286 292 S 330 232, 360 232 S 396 268, 416 256"
+        fill="none" stroke="url(#line)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="416" cy="256" r="14" fill="#3ee0b0"/>
+</svg>

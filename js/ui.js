@@ -8,6 +8,8 @@ import {
   glucoseState, trendInfo, glucoseRate, mealPeakMinutes,
 } from './model.js';
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
+import { playReferenceDay } from './reference.js';
+import { dayLink, readDay, replayDay } from './share.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,6 +31,14 @@ const giLabel = (gi) => (gi >= 70 ? 'high GI' : gi >= 56 ? 'medium GI' : 'low GI
 
 const open = (id) => $(id).classList.add('open');
 const close = (id) => $(id).classList.remove('open');
+
+// the first three minutes, shown once per browser
+const COACH_KEY = 'sq:coach';
+const COACH_STEPS = [
+  'Glucose now is the big number; the arrow under it shows where it is heading. The whole day is scored on one question: did the line stay between 70 and 180?',
+  'Bolus about twelve minutes before you eat, not after. In the chart the insulin curve and the carb curve should rise together — that is what “matching” means.',
+  'Before a second dose, look at IOB: insulin that is still working will keep working. Dosing on top of it is how a good afternoon becomes a night low.',
+];
 
 export class UI {
   constructor(game) {
@@ -56,6 +66,17 @@ export class UI {
     this.game.on('event', (ev) => this.showEvent(ev));
     this.game.on('end', (res) => this.showEnd(res));
     this.render();
+
+    // a shared day replays itself and opens its own debrief
+    const shared = readDay(location.search);
+    if (shared) {
+      const res = replayDay(shared.scenario, shared.actions);
+      if (res) {
+        close('overlaySelect');
+        this.showEnd({ ...res, shared: true });
+      }
+      return;
+    }
 
     // deep link: game.html?scenario=lateDinner
     const wanted = new URLSearchParams(location.search).get('scenario');
@@ -122,7 +143,18 @@ export class UI {
       close('overlayIntro');
       this.game.begin();
       this.acc = 0;
+      this.maybeCoach();
     });
+
+    // coach
+    $('coachNext').addEventListener('click', () => {
+      if (this.coachStep >= COACH_STEPS.length - 1) this.closeCoach();
+      else {
+        this.coachStep += 1;
+        this.renderCoach();
+      }
+    });
+    $('coachSkip').addEventListener('click', () => this.closeCoach());
 
     // bolus
     document.querySelectorAll('[data-bolus]').forEach((b) => {
@@ -225,7 +257,8 @@ export class UI {
     // end
     $('endRetry').addEventListener('click', () => {
       close('overlayEnd');
-      this.openIntro(this.game.scenario.id);
+      if (this.game.scenario) this.openIntro(this.game.scenario.id);
+      else this.showSelect();
     });
     $('endSelect').addEventListener('click', () => {
       close('overlayEnd');
@@ -240,7 +273,7 @@ export class UI {
         this.closeMenu();
         return;
       }
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && !e.target.closest('button, a, input, [role="button"]')) {
         e.preventDefault();
         this.togglePause();
         return;
@@ -290,6 +323,28 @@ export class UI {
     $('btnPause').textContent = this.game.status === 'paused' ? '▶' : '❙❙';
   }
 
+  /* ==================== coach ==================== */
+
+  maybeCoach() {
+    let seen = false;
+    try { seen = localStorage.getItem(COACH_KEY) === '1'; } catch { seen = true; }
+    if (seen || !$('coach')) return;
+    this.coachStep = 0;
+    $('coach').hidden = false;
+    this.renderCoach();
+  }
+
+  renderCoach() {
+    $('coachDots').innerHTML = COACH_STEPS.map((_, i) => `<i class="${i === this.coachStep ? 'on' : ''}"></i>`).join('');
+    $('coachText').textContent = COACH_STEPS[this.coachStep];
+    $('coachNext').textContent = this.coachStep >= COACH_STEPS.length - 1 ? 'Got it' : 'Next';
+  }
+
+  closeCoach() {
+    $('coach').hidden = true;
+    try { localStorage.setItem(COACH_KEY, '1'); } catch { /* private mode */ }
+  }
+
   pauseForMenu() {
     if (this.game.status === 'running') {
       this.game.status = 'menu';
@@ -325,12 +380,14 @@ export class UI {
       b.innerHTML = `<span class="op-main"><b>${opt.label}</b>${opt.detail ? `<small>${opt.detail}</small>` : ''}</span><span class="op-arrow">›</span>`;
       b.addEventListener('click', () => {
         close('overlayEvent');
-        this.game.applyOption(opt);
+        this.game.applyOption(opt, ev);
         this.acc = 0;
       });
       opts.appendChild(b);
     });
     open('overlayEvent');
+    const first = opts.querySelector('button');
+    if (first) first.focus({ preventScroll: true });
   }
 
   /* ==================== bolus ==================== */
@@ -506,7 +563,7 @@ export class UI {
     badge.className = 'grade-badge' + (res.grade === 'A' || res.grade === 'B' ? '' : res.grade === 'C' ? ' mid' : ' poor');
     $('endScore').textContent = res.score;
     $('endTitle').textContent = res.grade === 'A' ? 'A near-perfect day' : res.grade === 'B' ? 'A good day' : res.grade === 'C' ? 'A middling day' : 'A hard day';
-    $('endSub').textContent = `${res.scenario.title} · ${Math.round(res.minutes.total)} minutes simulated`;
+    $('endSub').textContent = `${res.shared ? 'Shared day · ' : ''}${res.scenario.title} · ${Math.round(res.minutes.total)} minutes simulated`;
 
     const ms = res.minutes;
     const pct = (v) => Math.round((v / ms.total) * 100);
@@ -518,10 +575,39 @@ export class UI {
       <div class="end-stat"><span>Total dose</span><b>${res.totalInsulin}<small>U</small></b></div>
       <div class="end-stat ${res.stackEvents ? 'bad' : 'good'}"><span>Stacking</span><b>${res.stackEvents}<small>×</small></b></div>`;
 
-    $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}">${n.text}</li>`).join('');
+    $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}${n.why ? ' why' : ''}">${n.text}</li>`).join('');
+
+    const shareBtn = $('endShare');
+    shareBtn.textContent = 'Copy link to this day';
+    shareBtn.onclick = async () => {
+      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname);
+      try {
+        await navigator.clipboard.writeText(url);
+        shareBtn.textContent = 'Link copied';
+      } catch {
+        shareBtn.textContent = 'Copy failed — select the address bar';
+        console.warn('clipboard unavailable', url);
+      }
+    };
+    $('endRetry').focus({ preventScroll: true });
+
+    // the same day, played carefully: a target line, not a scolding
+    const legend = $('endGhost');
+    let ghost = null;
+    try {
+      const ref = playReferenceDay(res.scenario);
+      if (ref && ref.series && ref.series.length) {
+        ghost = ref.series;
+        legend.textContent = `Dashed line: the same day played carefully — ${ref.tir}% in range, ${ref.minutes.low} min below 70.`;
+        legend.hidden = false;
+      }
+    } catch {
+      ghost = null;
+    }
+    if (!ghost) legend.hidden = true;
 
     open('overlayEnd');
-    requestAnimationFrame(() => drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin));
+    requestAnimationFrame(() => drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin, ghost));
   }
 
   /* ==================== frame ==================== */
@@ -530,6 +616,14 @@ export class UI {
     const game = this.game;
     const st = game.state;
     if (!st || !game.scenario) return;
+
+    // the frame loop calls this sixty times a second, but the day only moves
+    // in whole minutes: one repaint per minute is enough
+    const lastLog = game.logs[game.logs.length - 1];
+    const key = `${st.t}|${game.status}|${game.logs.length}|${lastLog ? lastLog.t + lastLog.text : ''}`;
+    if (key === this.lastRenderKey) return;
+    this.lastRenderKey = key;
+
     const sc = game.scenario;
     const clockMin = (sc.startMin + st.t) % 1440;
 
@@ -560,6 +654,7 @@ export class UI {
     chip.textContent = gs.label;
     chip.className = 'state-chip ' + gs.cls;
     $('cgmTime').textContent = `${fmt(clockMin)} · ${tr.label}`;
+    $('chart').setAttribute('aria-label', `Glucose chart at ${fmt(clockMin)}: ${Math.round(st.g)} mg/dL and ${tr.label.toLowerCase()}`);
     $('rbDot').style.left = `${Math.max(0, Math.min(100, ((st.g - 40) / 260) * 100))}%`;
     $('rbDot').style.background = gColor;
 
@@ -598,17 +693,21 @@ export class UI {
       .filter((d) => INSULINS[d.type] && INSULINS[d.type].kind === 'rapid' && fractionUsed(INSULINS[d.type], st.t - d.t0) < 0.97)
       .slice(-3)
       .reverse();
-    $('doseList').innerHTML = doses.map((d) => {
-      const ins = INSULINS[d.type];
-      const used = fractionUsed(ins, st.t - d.t0);
-      const left = Math.round((1 - used) * ins.duration);
-      return `<div class="dose-item">
-        <span class="dt">${fmt(sc.startMin + d.t0)}</span>
-        <span class="du">${d.units} U</span>
-        <span class="dbar"><i style="width:${((1 - used) * 100).toFixed(0)}%"></i></span>
-        <span class="dt">${left} min</span>
-      </div>`;
-    }).join('');
+    const doseKey = doses.map((d) => `${d.t0}:${d.units}`).join('|');
+    if (doseKey !== this.lastDoseKey) {
+      this.lastDoseKey = doseKey;
+      $('doseList').innerHTML = doses.map((d) => {
+        const ins = INSULINS[d.type];
+        const used = fractionUsed(ins, st.t - d.t0);
+        const left = Math.round((1 - used) * ins.duration);
+        return `<div class="dose-item">
+          <span class="dt">${fmt(sc.startMin + d.t0)}</span>
+          <span class="du">${d.units} U</span>
+          <span class="dbar"><i style="width:${((1 - used) * 100).toFixed(0)}%"></i></span>
+          <span class="dt">${left} min</span>
+        </div>`;
+      }).join('');
+    }
 
     // effect chips
     const active = st.effects.filter((e) => st.t >= e.from && st.t < e.to);
