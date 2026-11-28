@@ -21,6 +21,11 @@ const SHELL = [
   './js/review.js',
   './js/reference.js',
   './js/share.js',
+  './js/metrics.js',
+  './js/history.js',
+  './js/agp.js',
+  './js/quiz.js',
+  './js/counterfactual.js',
   './js/pwa.js',
   './js/landing.js',
 ];

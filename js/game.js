@@ -5,6 +5,10 @@
 import * as M from './model.js';
 import { FOOD_MAP, SCENARIOS } from './data.js';
 import { explainLows } from './review.js';
+import { dayMetrics } from './metrics.js';
+
+const FORECAST_LABEL = { low: 'below 70', range: '70–180', high: 'above 180' };
+const classify = (g) => (g < 70 ? 'low' : g > 180 ? 'high' : 'range');
 
 export class Game {
   constructor() {
@@ -35,6 +39,7 @@ export class Game {
     this.logs = [];
     this.actions = [];
     this.silent = false;
+    this.predictions = [];
   }
 
   /* ---------- setup ---------- */
@@ -96,6 +101,7 @@ export class Game {
       const before = this.state.g;
       M.advance(this.state, this.profile, 1);
       this.postMinute(before);
+      this.resolvePredictions();
 
       if (this.state.t >= this.scenario.duration) {
         this.finish();
@@ -106,6 +112,23 @@ export class Game {
     if (this.state && this.state.t - this.predTick >= 5) this.recomputePrediction();
     this.emit('change');
     return !stopped;
+  }
+
+  /** A forecast made two hours ago is scored against what glucose actually did. */
+  resolvePredictions() {
+    for (const p of this.predictions) {
+      if (p.right !== null || this.state.t < p.due) continue;
+      const g = this.state.g;
+      p.right = classify(g) === p.guess;
+      p.g = Math.round(g);
+      this.log(
+        p.right ? 'good' : 'warn',
+        p.right
+          ? `Your forecast held: ${Math.round(g)} mg/dL`
+          : `Forecast missed: ${Math.round(g)} mg/dL, not ${FORECAST_LABEL[p.guess]}`,
+        p.right ? '🎯' : '🔮',
+      );
+    }
   }
 
   postMinute(before) {
@@ -241,6 +264,16 @@ export class Game {
     if (opt.tempBasal) this.tempBasal(opt.tempBasal.percent, opt.tempBasal.dur);
     if (opt.danger) this.log('bad', 'Low left untreated', '⚠️');
     this.silent = wasSilent;
+    if (opt.prediction) {
+      this.predictions.push({
+        at: this.state.t,
+        due: this.state.t + 120,
+        guess: opt.prediction,
+        label: opt.label,
+        right: null,
+      });
+      this.log('note', `Forecast: ${opt.label} in two hours`, '🔮');
+    }
     this.status = 'running';
     this.recomputePrediction();
     this.emit('change');
@@ -307,8 +340,16 @@ export class Game {
     };
     if (tail[this.scenario.id]) notes.push({ kind: 'note', text: tail[this.scenario.id] });
 
+    const metrics = dayMetrics(this.state.series, this.state);
+    const flags = {
+      stacking: this.stackEvents > 0,
+      lateBolus: this.mealsEaten > 0 && this.preBoluses === 0,
+      lows: low > 0,
+      highs: vhigh > 60,
+    };
+
     this.result = {
-      score, grade, tir,
+      score, grade, tir, metrics, flags, predictions: this.predictions,
       minutes: { inR, low, severe: sev, high, vhigh, total },
       preBoluses: this.preBoluses,
       stackEvents: this.stackEvents,

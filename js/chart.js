@@ -364,6 +364,16 @@ export function drawDayChart(svg, series, duration, startMin, ghost = null) {
   let d = '';
   series.forEach((p, i) => { d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });
   parts.push(`<path d="${d}" fill="none" stroke="#3ee0b0" stroke-width="1.6" stroke-linejoin="round"/>`);
+
+  // shapes mark where the line leaves each band, so the day reads without colour
+  let band = 'range';
+  for (const p of series) {
+    const next = p.g < 70 ? 'low' : p.g > 180 ? 'high' : 'range';
+    if (next === band) continue;
+    if (next === 'low') parts.push(`<circle cx="${X(p.t).toFixed(1)}" cy="${Y(p.g).toFixed(1)}" r="3" fill="none" stroke="#ff5f6d" stroke-width="1.4"/>`);
+    if (next === 'high') parts.push(`<rect x="${(X(p.t) - 2.6).toFixed(1)}" y="${(Y(p.g) - 2.6).toFixed(1)}" width="5.2" height="5.2" fill="none" stroke="#ffb454" stroke-width="1.2"/>`);
+    band = next;
+  }
   parts.push(`<text x="${left - 6}" y="${Y(180) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">180</text>`);
   parts.push(`<text x="${left - 6}" y="${Y(70) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">70</text>`);
   for (let i = 0; i <= 4; i++) {
