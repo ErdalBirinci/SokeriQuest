@@ -131,7 +131,8 @@ export class UI {
         <h3>${s.title}</h3>
         <p>${s.blurb}</p>
         <div class="sc-meta">
-          <span class="diff">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+          <span class="diff" title="Difficulty ${s.difficulty} of 5: a careful player finishes at ${s.refTir}% in range">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+          <span class="ref-tir">${s.refTir}% careful</span>
           <span>${s.duration / 60} h</span>
           <span>·</span>
           <span>${s.profile.icr} g/U</span>
@@ -364,7 +365,7 @@ export class UI {
     const sc = SCENARIOS.find((s) => s.id === scenId);
     if (!sc) return;
     this.game.start(sc);
-    $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5`;
+    $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`;
     $('introTitle').textContent = sc.title;
     $('introText').textContent = sc.intro;
     $('introBrief').innerHTML = `

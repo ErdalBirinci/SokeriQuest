@@ -73,9 +73,28 @@ option is what makes the day interesting:
 | `danger: true` | clearly unsafe choice, used for untreated lows |
 | `prediction: 'low' \| 'range' \| 'high'` | a forecast the debrief later scores |
 
-Difficulty 1–5 sets the time-in-range floor the reference player must clear (85, 80, 75,
-60, 55 percent). If you cannot clear it, the day is not winnable as designed — change the
-day, not the floor.
+## Difficulty is measured, not chosen
+
+A difficulty number is a promise about the day, so the reference player measures it.
+`js/difficulty.js` holds the bands and the audit and the tests both enforce them:
+
+| Level | A careful player finishes at |
+| --- | --- |
+| 1 | 95–100% in range |
+| 2 | 90–94% |
+| 3 | 85–89% |
+| 4 | 78–84% |
+| 5 | below 78% |
+
+Each scenario carries `refTir`, the measured result, and the scenario card shows it next
+to the pips. Add a scenario, then run `npm run audit`: it prints the measurement, says
+which band it falls in, and fails if `difficulty` or `refTir` in `js/data.js` disagrees
+with the engine. Set the two numbers to what the audit measured — never to what the day
+was meant to feel like. If the day lands easier than you intended, make the day harder;
+if the number is not what you expected, the number was wrong.
+
+A day must still be winnable and safe: no severe lows and at most two hours below 70 for
+the reference player. If you cannot clear that, the day is not playable as designed.
 
 Write a `hint` on the decisive events. The hint is the lesson; the day is the evidence.
 

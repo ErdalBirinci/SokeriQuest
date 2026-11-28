@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 import { FOODS, FOOD_MAP, SCENARIOS, SCENARIO_MAP, INFO } from '../js/data.js';
 import { INSULINS } from '../js/model.js';
+import { levelFor } from '../js/difficulty.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EFFECT_TYPES = new Set(['sens', 'egp', 'exercise']);
@@ -25,6 +26,10 @@ function checkScenario(sc, problems) {
   if (typeof sc.icon !== 'string' || !sc.icon) at('missing icon');
   if (typeof sc.tag !== 'string' || !sc.tag) at('missing tag');
   if (!Number.isInteger(sc.difficulty) || sc.difficulty < 1 || sc.difficulty > 5) at('difficulty must be 1–5');
+  // difficulty is earned from the reference player's result, not chosen; the
+  // audit re-measures it, this only catches a half-edited label
+  if (!Number.isInteger(sc.refTir) || sc.refTir < 0 || sc.refTir > 100) at('refTir must be 0–100');
+  else if (levelFor(sc.refTir) !== sc.difficulty) at(`difficulty ${sc.difficulty} does not match refTir ${sc.refTir}% (band says ${levelFor(sc.refTir)})`);
   if (!Number.isInteger(sc.duration) || sc.duration < 120) at('duration must be at least 120 minutes');
   if (!Number.isInteger(sc.startMin) || sc.startMin < 0 || sc.startMin >= 1440) at('startMin must be inside one day');
   if (!INSULINS[sc.rapid] || INSULINS[sc.rapid].kind !== 'rapid') at(`rapid insulin "${sc.rapid}" is not a rapid analogue`);

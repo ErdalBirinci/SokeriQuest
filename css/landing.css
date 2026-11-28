@@ -1013,3 +1013,6 @@ h3 { font-size: 17px; letter-spacing: -0.02em; }
 }
 
 .acc-first { padding-bottom: 0; }
+
+/* the measured half of a difficulty label */
+.ref-tir { color: var(--muted); font-variant-numeric: tabular-nums; }

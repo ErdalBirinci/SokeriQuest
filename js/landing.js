@@ -104,7 +104,8 @@ if (scenGrid) {
       <h3>${s.title}</h3>
       <p>${s.blurb}</p>
       <span class="sc-meta">
-        <span class="diff" aria-hidden="true">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="diff" title="Difficulty ${s.difficulty} of 5: a careful player finishes at ${s.refTir}% in range">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+        <span class="ref-tir">${s.refTir}% careful</span>
         <span>${s.tag}</span>
         <span>·</span>
         <span>${s.duration / 60} h</span>
