@@ -71,7 +71,9 @@ jobs:
   notify:
     name: Notify
     needs: checks
-    if: always() && (github.event_name != 'push' || github.ref == 'refs/heads/main')
+    # main pushes and manual runs only: a failing pull request is already in front of
+    # you on the PR page, and it must not open a "main is failing" issue
+    if: always() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
