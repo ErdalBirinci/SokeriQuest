@@ -26,9 +26,10 @@ npm run validate   # content check: ids, foods, effects, Turkish leftovers
 Node 20+ is enough. There are no dependencies to install.
 
 Those three commands also run in GitHub Actions on every push to `main`
-(`.github/workflows/checks.yml`). Pages publishes whether or not the run is green, so
-the workflow is the gate that tells you: a red X on the commit means one of the three
-failed, and the run summary says which one.
+(`.github/workflows/checks.yml`), and `main` is protected by a repository ruleset that
+requires the `Test, validate, audit` check to pass: a direct push is refused and a pull
+request cannot merge while the run is red. The run summary says which of the three
+failed. Pages therefore only ever serves a merge that was green.
 
 ## What is simulated
 
