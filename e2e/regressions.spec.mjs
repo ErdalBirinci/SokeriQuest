@@ -43,22 +43,47 @@ async function finishDay(page) {
   await expect(page.locator('#overlayEnd')).toHaveClass(/open/);
 }
 
-test('"Play again" keeps the condition today\'s day was handed out with', async ({ page }) => {
+test('"Play again" keeps the condition and the effect it starts the day with', async ({ page }) => {
+  // a date the pool turns into "A short night behind you" (sens 1.12 for 8 h):
+  // the point is a condition with a real start effect, on any calendar day
+  await page.clock.install({ time: new Date('2026-01-02T09:00:00') });
   const errors = watchErrors(page);
   await page.goto('/game.html');
   await page.locator('#stripToday').click();
   await page.locator('#introStart').click();
 
-  const before = await page.evaluate(() => window.__sokeri.game.scenario.dailyLabel);
-  expect(before).toBeTruthy();
+  // read the day the app itself says this date is, not a copy of the pool here
+  const condition = await page.evaluate(async () => {
+    const { dailyFor } = await import('/js/daily.js');
+    return dailyFor(new Date());
+  });
+  expect(condition.label).toBe('A short night behind you');
+  expect(condition.tweak).toBeTruthy();
+
+  const read = () => page.evaluate(() => {
+    const sc = window.__sokeri.game.scenario;
+    return {
+      label: sc.dailyLabel,
+      effects: (sc.startEffects || []).map((e) => ({
+        type: e.type, value: e.value, dur: e.dur, label: e.label,
+      })),
+    };
+  });
+
+  const before = await read();
+  expect(before.label).toBe(condition.label);
+  expect(before.effects).toContainEqual(condition.tweak);
 
   await finishDay(page);
   await page.locator('#endRetry').click();
 
   await expect(page.locator('#overlayIntro')).toHaveClass(/open/);
   await expect(page.locator('#introKicker')).toContainText(/Today's day:/i);
-  // the label is what the retry used to lose along with the start effect
-  expect(await page.evaluate(() => window.__sokeri.game.scenario.dailyLabel)).toBe(before);
+  // the label alone would pass if the retry rebuilt the plain day under it;
+  // the effect the condition adds is the part that changes the run
+  const after = await read();
+  expect(after).toEqual(before);
+  expect(after.effects).toContainEqual(condition.tweak);
   expect(errors).toEqual([]);
 });
 
