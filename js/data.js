@@ -317,6 +317,7 @@ const SCENARIO_SOURCE = [
     events: [
       {
         at: 40, kind: 'moment', title: 'Taking your temperature',
+        protocol: { label: 'Fluids and rest', best: 0 },
         text: 'The thermometer reads 38.6. Your throat is swollen and your head aches. The CGM is 168 and rising — you have not eaten since last night.',
         hint: 'Infection releases cortisol and adrenaline: the liver makes more glucose and muscle uses less insulin. Even without eating, insulin needs go up.',
         options: [
@@ -336,6 +337,7 @@ const SCENARIO_SOURCE = [
       },
       {
         at: 300, kind: 'moment', title: 'The fever climbs',
+        protocol: { label: 'Cool down and keep drinking', best: 0 },
         text: 'Temperature is 38.9 now. You are shivering. The CGM rose another 40 mg/dL in two hours.',
         hint: 'Resistance is now serious. The same dose is no longer enough — but stopping basal would make glucose far worse.',
         options: [
@@ -345,6 +347,7 @@ const SCENARIO_SOURCE = [
       },
       {
         at: 460, kind: 'moment', title: 'Nausea',
+        protocol: { label: 'Small sips, keep going', best: 0 },
         text: 'Even water turns your stomach. The CGM is past 240. Small sips and a little carbohydrate may help.',
         options: [
           { label: 'Small sips of water and a cracker', detail: '6 g carbs', eat: [{ food: 'caySekerli' }] },
@@ -362,6 +365,7 @@ const SCENARIO_SOURCE = [
       },
       {
         at: 900, kind: 'moment', title: 'Night check',
+        protocol: { label: 'Night check', best: 0 },
         text: 'You wake at midnight. The fever is back and your mouth is dry. Glucose before bed was 190.',
         hint: 'Night checks matter on a sick day. Both high glucose and night lows become more likely.',
         options: [

@@ -4,6 +4,7 @@
 
 import { INSULINS, activityOf, fractionUsed } from './model.js';
 import { SCENARIOS } from './data.js';
+import { drillFor, loadSkills, weakestSkill } from './skills.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -254,4 +255,17 @@ if (tabs) {
   });
 
   drawChart(selected);
+}
+
+/* ---------------- the habit that keeps slipping ---------------- */
+
+const ledger = $('#skillLedger');
+if (ledger) {
+  const weak = weakestSkill(loadSkills());
+  if (weak) {
+    const drill = drillFor(weak.id) ? SCENARIOS.find((s) => s.id === drillFor(weak.id)) : null;
+    ledger.innerHTML = `Across ${weak.days} days played in this browser, <b>${weak.label}</b> is the habit that slips most: ${weak.count} of ${weak.days} days.`
+      + (drill ? ` The mistake lab has <a href="game.html">a four-hour drill for it: ${drill.title}</a>.` : '');
+    ledger.hidden = false;
+  }
 }

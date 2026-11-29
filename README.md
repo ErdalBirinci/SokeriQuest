@@ -22,6 +22,7 @@ work. Any static server is fine; `serve.mjs` is a 40-line one with no dependenci
 ```bash
 npm test           # physiology + engine + debrief tests (node --test)
 npm run audit      # is every scenario winnable and safe when played carefully?
+npm run lesson     # does every day punish the mistake it claims to teach?
 npm run validate   # content check: ids, foods, effects, language
 npm run e2e        # Playwright smoke test: do the four pages actually boot?
 npm run new:scenario -- myDay   # scaffold a scenario (add --write to insert it)
@@ -105,6 +106,12 @@ The end screen does three things beyond a score:
 - **Causal notes.** Every low gets a sentence naming the decision behind it — stacking,
   insulin still active with no meal left, exercise, or a basal that was too high.
   See `js/review.js`.
+- **Where the day parted.** Every event records the careful player's choice, so the debrief
+  lists the decisions where you chose something else, with both labels.
+- **How wide the model is.** The same decisions are replayed with the carb count and insulin
+  sensitivity each off by 10–15%, drawn as a band: inside it the shape is your decision, the
+  exact number is the model.
+- **Three bodies.** The same choices on a body 15% more and 15% less sensitive to insulin.
 - **A reference ghost.** A dashed line shows the same scenario played carefully by a
   headless player (`js/reference.js`), so you can compare your day with a good one
   rather than with a number.
