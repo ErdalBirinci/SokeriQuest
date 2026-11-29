@@ -37,6 +37,13 @@ jobs:
         run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
+      # MODEL.html is committed rather than rendered, so this is the check
+      # that stops it going quietly stale when MODEL.md changes.
+      - name: Documentation pages are current
+        id: docs
+        if: always()
+        run: node scripts/check-doc-pages.mjs
+
       # `if: always()` on each step keeps all of them running after a failure, and
       # leaves the failing step red in the run view instead of hiding it behind
       # continue-on-error
@@ -96,6 +103,7 @@ jobs:
             echo "| \`npm run validate\` | ${{ steps.validate.outcome }} |"
             echo "| \`npm run audit\` | ${{ steps.audit.outcome }} |"
             echo "| `npm run lesson` | ${{ steps.lesson.outcome }} |"
+            echo "| `node scripts/check-doc-pages.mjs` | ${{ steps.docs.outcome }} |"
             echo "| \`npm run e2e\` | ${{ steps.e2e.outcome }} |"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -105,6 +113,7 @@ jobs:
             || [ "${{ steps.audit.outcome }}" != "success" ] \
             || [ "${{ steps.lesson.outcome }}" != "success" ] \
             || [ "${{ steps.browser.outcome }}" != "success" ] \
+            || [ "${{ steps.docs.outcome }}" != "success" ] \
             || [ "${{ steps.e2e.outcome }}" != "success" ]; then
             echo "::error::A check failed for this commit. GitHub Pages may already be serving it — fix forward with the next push."
             exit 1
