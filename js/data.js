@@ -610,16 +610,16 @@ export const SCENARIOS = [
     subtitle: 'Alcohol',
     icon: '🍻',
     difficulty: 2,
-    refTir: 92,
+    refTir: 94,
     tag: 'Alcohol',
-    blurb: 'Dinner and drinks with friends. Alcohol stops the liver releasing glucose while you sleep.',
+    blurb: 'Dinner and drinks with friends. Alcohol stops the liver releasing glucose, and the drop arrives before bed.',
     startMin: 18 * 60,
     duration: 1440,
     rapid: 'lispro',
     basalMode: 'pump',
     profile: { weight: 78, isf: 50, icr: 12, basalRate: 0.8, startGlucose: 126, egpBaseline: 0.55 },
     goals: [...baseRules, 'Go to bed with a plan for the night, not just a number.'],
-    intro: 'It is 18:00 and you are meeting friends. Two things will happen tonight: a fatty dinner arrives late, and alcohol quietly switches off the liver glucose you rely on overnight. Insulin keeps working either way. The low that follows a night out usually arrives at 02:00, hours after the last drink.',
+    intro: 'It is 18:00 and you are meeting friends. Two things will happen tonight: a fatty dinner arrives late, and alcohol quietly switches off the liver glucose you rely on. Insulin keeps working either way. The low that follows a night out arrives around 22:00, while you still feel fine — and what you do then decides the rest of the night.',
     events: [
       {
         at: 75, kind: 'meal', title: 'Dinner out',
@@ -669,16 +669,6 @@ export const SCENARIOS = [
           { label: 'Slow carbs before sleep', detail: 'Milk, bread and nuts · 37 g', eat: [{ food: 'sut' }, { food: 'beyazEkmek', n: 2 }, { food: 'kuruyemis' }] },
           { label: 'Set a 03:00 alarm and sleep', detail: 'Check in two hours', skip: true },
           { label: 'Nothing, straight to bed', detail: 'The fall continues', skip: true },
-        ],
-      },
-      {
-        at: 540, kind: 'moment', title: '03:00 — sweaty and shaking',
-        text: 'You wake up clammy, heart racing. The CGM reads 58 with a double arrow down.',
-        hint: 'This is the night low the whole evening was building towards. Fast carbs first, then think about why.',
-        options: [
-          { label: 'Glucose tablets, then recheck', detail: '12 g fast carbs', eat: [{ food: 'glukozTablet' }, { food: 'glukozTablet' }] },
-          { label: 'Juice and stay awake', detail: '16 g fast carbs', eat: [{ food: 'meyveSuyu' }, { food: 'kesmeSeker' }] },
-          { label: 'Turn over and sleep', detail: 'The low goes untreated', danger: true },
         ],
       },
       {

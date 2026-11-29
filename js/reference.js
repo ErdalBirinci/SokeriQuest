@@ -61,6 +61,9 @@ export function playReferenceDay(scenario) {
   const preBolused = new Set();
   let basalToppedUp = false;
   let lastRescue = -999;
+  // counted, not assumed: tests/reference.test.mjs asserts that every way of
+  // catching a low is actually used by at least one scenario
+  const rescues = { low: 0, fastFall: 0 };
 
   let pending = null;
   game.on('event', (ev) => { pending = ev; });
@@ -116,6 +119,7 @@ export function playReferenceDay(scenario) {
       // a careful player treats a low early and rechecks: 12 g now, another 12 g
       // in twenty-five minutes if the line is still falling, which is what keeps
       // a night with alcohol on board from reaching 54
+      rescues[game.state.g < 85 ? 'low' : 'fastFall'] += 1;
       game.eat([{ food: 'glukozTablet' }]);
       lastRescue = t;
     } else if (t % 20 === 0 && game.state.g > 170 && iob(game.state) < 0.6 && cob(game.state) < 12
@@ -135,6 +139,7 @@ export function playReferenceDay(scenario) {
     game.advanceTime(1);
   }
 
+  game.result.rescues = rescues;
   return game.result;
 }
 
