@@ -47,9 +47,19 @@ function unpack(rows) {
   });
 }
 
-/** game.html?day=<payload> — one scenario id plus its decisions. */
-export function dayLink(scenarioId, actions, baseUrl, target = 0, rival = 0) {
-  const body = { s: scenarioId, a: pack(actions) };
+/** game.html?day=<payload> — one scenario plus its decisions and context. */
+export function dayLink(scenario, actions, baseUrl, target = 0, rival = 0) {
+  // The scenario object carries what the day was handed: a daily condition's
+  // label and effect, or the effect yesterday left in the week. Sending only
+  // the id replayed the plain day, so the same decisions drew a different line.
+  const sc = typeof scenario === 'string' ? { id: scenario } : scenario;
+  const body = { s: sc.id, a: pack(actions) };
+  if (sc.dailyLabel) body.d = sc.dailyLabel;
+  if (Array.isArray(sc.startEffects) && sc.startEffects.length) body.e = sc.startEffects;
+  if (sc.weekDay) {
+    body.w = sc.weekDay;
+    body.y = sc.weekWhy || '';
+  }
   if (target > 0) body.t = Math.round(target);
   if (rival > 0) body.r = Math.round(rival);
   const payload = b64.encode(JSON.stringify(body));
@@ -61,8 +71,16 @@ export function readDay(search = '') {
   if (!raw) return null;
   try {
     const data = JSON.parse(b64.decode(raw));
-    const scenario = SCENARIO_MAP[data.s];
-    if (!scenario || !Array.isArray(data.a)) return null;
+    const base = SCENARIO_MAP[data.s];
+    if (!base || !Array.isArray(data.a)) return null;
+    // old links carry none of this and still play as the plain day they were
+    const scenario = { ...base };
+    if (typeof data.d === 'string' && data.d) scenario.dailyLabel = data.d;
+    if (Array.isArray(data.e) && data.e.length) scenario.startEffects = data.e;
+    if (Number.isInteger(data.w) && data.w > 0) {
+      scenario.weekDay = data.w;
+      scenario.weekWhy = typeof data.y === 'string' ? data.y : '';
+    }
     return { scenario, actions: unpack(data.a), target: Number(data.t) || 0, rival: Number(data.r) || 0 };
   } catch {
     return null;

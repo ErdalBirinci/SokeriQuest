@@ -25,6 +25,8 @@ import { saveDay, loadDays } from './history.js';
 import { saveDayProgress, loadDayProgress, clearDayProgress } from './resume.js';
 import { drawAgp } from './agp.js';
 import { pickQuestions } from './quiz.js';
+import { dueTopics, recordAnswer } from './recall.js';
+import { exportData, importData } from './backup.js';
 import { describeAction, alternativesFor, replayAlternative } from './counterfactual.js';
 
 const $ = (id) => document.getElementById(id);
@@ -673,6 +675,33 @@ export class UI {
     // a teacher needs to hand out the target, not just follow one
     $('copyChallenge').addEventListener('click', () => this.copyChallenge());
 
+    // the days live in this browser; a file is how they leave it
+    $('exportData').addEventListener('click', () => {
+      const blob = new Blob([exportData()], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `sokeriquest-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      $('dataNote').textContent = 'Exported: days, habits, week, recall.';
+    });
+    $('importData').addEventListener('click', () => $('importFile').click());
+    $('importFile').addEventListener('change', async () => {
+      const file = $('importFile').files && $('importFile').files[0];
+      if (!file) return;
+      if (!window.confirm('Importing replaces the days and progress stored in this browser. Continue?')) {
+        $('importFile').value = '';
+        return;
+      }
+      try {
+        const { summary } = importData(await file.text());
+        $('dataNote').textContent = `Imported ${summary.days} days, ${summary.skillDays} habit days, ${summary.recallTopics} recall topics. Reload to see them.`;
+      } catch (err) {
+        $('dataNote').textContent = err.message;
+      }
+      $('importFile').value = '';
+    });
+
     // end
     $('endRetry').addEventListener('click', () => {
       close('overlayEnd');
@@ -1181,7 +1210,7 @@ export class UI {
     const shareBtn = $('endShare');
     shareBtn.textContent = 'Copy link to this day';
     shareBtn.onclick = async () => {
-      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname, res.target || this.target || 0);
+      const url = dayLink(res.scenario, res.actions || [], location.origin + location.pathname, res.target || this.target || 0);
       try {
         await navigator.clipboard.writeText(url);
         shareBtn.textContent = 'Link copied';
@@ -1193,7 +1222,7 @@ export class UI {
     const duelBtn = $('endDuelBtn');
     duelBtn.textContent = 'Copy a duel link';
     duelBtn.onclick = async () => {
-      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname,
+      const url = dayLink(res.scenario, res.actions || [], location.origin + location.pathname,
         res.target || this.target || 0, res.tir);
       try {
         await navigator.clipboard.writeText(url);
@@ -1459,13 +1488,15 @@ export class UI {
 
 
   renderQuiz(res) {
-    const questions = pickQuestions(res.flags || {});
+    // a shared day is somebody else's answers, so it does not move this browser's schedule
+    this.recording = !res.shared;
+    const questions = pickQuestions(res.flags || {}, 3, dueTopics().map((t) => t.topic));
     $('endQuiz').hidden = !questions.length;
     if (!questions.length) return;
     this.quiz = questions;
     $('endQuizBody').innerHTML = questions.map((q, qi) => `
       <div class="quiz-q" data-q="${qi}">
-        <p>${q.q}</p>
+        <p>${q.q}${q.recall ? ' <span class="quiz-tag">earlier day</span>' : ''}</p>
         <div class="quiz-opts">
           ${q.options.map((o, oi) => `<button class="tiny-btn quiz-opt" data-q="${qi}" data-o="${oi}">${o}</button>`).join('')}
         </div>
@@ -1486,6 +1517,7 @@ export class UI {
     const why = box.querySelector('.quiz-why');
     why.hidden = false;
     why.textContent = (right ? 'Correct. ' : 'Not quite. ') + q.why;
+    if (this.recording !== false) recordAnswer(q.topic, right);
   }
 
   openWhatIf(res, index) {
@@ -1581,6 +1613,7 @@ export class UI {
     why.hidden = false;
     why.textContent = (right ? 'Correct. ' : 'Not quite. ') + q.why;
     this.game.log(right ? 'good' : 'warn', `Quick check (${q.topic}): ${right ? 'right' : 'missed'}`, '🧠');
+    recordAnswer(q.topic, right);
     clearTimeout(this.micro.timer);
     this.micro.timer = setTimeout(() => this.closeMicro(), 2800);
   }

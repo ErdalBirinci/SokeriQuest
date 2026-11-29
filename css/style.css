@@ -642,6 +642,8 @@ input[type="range"]::-moz-range-thumb {
 .quiz-opt.right { border-color: rgba(62, 224, 176, 0.6); color: var(--mint); }
 .quiz-opt.wrong { border-color: rgba(255, 95, 109, 0.6); color: #ff8a92; }
 .quiz-why { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+.quiz-tag { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.16); font-size: 9.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); vertical-align: middle; }
+.data-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 14px 0 0; }
 .end-notes li.why::before { content: "↳"; color: var(--muted); }
 .end-notes li.why { color: var(--muted); }
 .end-ghost { margin: 8px 0 0; font-size: 11.5px; line-height: 1.5; color: var(--muted); }
