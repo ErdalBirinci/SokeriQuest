@@ -10,20 +10,36 @@
 
 import { replayDay } from './share.js';
 
-const PERTURBATIONS = [
-  { isf: 1.15, icr: 1.1 },
-  { isf: 1.15, icr: 0.9 },
-  { isf: 0.85, icr: 1.1 },
-  { isf: 0.85, icr: 0.9 },
+/**
+ * The four corners of that uncertainty. `carbs` scales the glucose the counted
+ * plate actually delivers, which is what a 10% miscount changes; `isf` scales
+ * insulin sensitivity by 15%.
+ */
+export const PERTURBATIONS = [
+  { isf: 1.15, carbs: 1.1 },
+  { isf: 1.15, carbs: 0.9 },
+  { isf: 0.85, carbs: 1.1 },
+  { isf: 0.85, carbs: 0.9 },
 ];
 
-function withPerturbation(scenario, { isf, icr }) {
+const round1 = (v) => Math.round(v * 10) / 10;
+
+/** The carb gain a scenario plays with when its profile does not carry one. */
+export const carbGainOf = (scenario) =>
+  scenario.profile.carbGain ?? 4.0 * (70 / scenario.profile.weight);
+
+/**
+ * A carb count off by 10% is modelled as the same plate delivering 10% more or
+ * less glucose, which is `profile.carbGain`. The ICR lives in the player's
+ * decisions, not in the engine, so changing it moved nothing.
+ */
+export function cornerScenario(scenario, { isf, carbs }) {
   return {
     ...scenario,
     profile: {
       ...scenario.profile,
-      isf: Math.round(scenario.profile.isf * isf * 10) / 10,
-      icr: Math.round(scenario.profile.icr * icr * 10) / 10,
+      isf: round1(scenario.profile.isf * isf),
+      carbGain: round1(carbGainOf(scenario) * carbs),
     },
   };
 }
@@ -34,7 +50,7 @@ function withPerturbation(scenario, { isf, icr }) {
  */
 export function uncertaintyBand(scenario, actions) {
   if (!actions || !actions.length) return null;
-  const runs = PERTURBATIONS.map((p) => replayDay(withPerturbation(scenario, p), actions))
+  const runs = PERTURBATIONS.map((p) => replayDay(cornerScenario(scenario, p), actions))
     .filter((r) => r && r.series && r.series.length);
   if (runs.length < 2) return null;
 

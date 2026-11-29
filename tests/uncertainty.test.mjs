@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SCENARIOS } from '../js/data.js';
 import { playReferenceDay } from '../js/reference.js';
-import { uncertaintyBand } from '../js/uncertainty.js';
+import { PERTURBATIONS, cornerScenario, uncertaintyBand } from '../js/uncertainty.js';
+import { replayDay } from '../js/share.js';
 
 const day = SCENARIOS.find((s) => s.id === 'firstDay');
 const played = playReferenceDay(day);
@@ -34,4 +35,14 @@ test('the band is the same twice: no random noise', () => {
   const a = uncertaintyBand(day, played.actions).band;
   const b = uncertaintyBand(day, played.actions).band;
   assert.deepEqual(a, b);
+});
+
+test('the four corners are four different days, carb count included', () => {
+  // the ICR lives in the player's decisions, not in the engine: scaling it moved
+  // nothing, so a band built from it was two lines pretending to be four
+  const drill = SCENARIOS.find((s) => s.id === 'microLateBolus');
+  const actions = playReferenceDay(drill).actions;
+  const lines = PERTURBATIONS.map((p) => replayDay(cornerScenario(drill, p), actions)
+    .series.map((q) => q.g.toFixed(2)).join('|'));
+  assert.equal(new Set(lines).size, PERTURBATIONS.length, 'each corner must move the line');
 });

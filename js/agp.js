@@ -12,7 +12,11 @@ const BINS = (24 * 60) / BIN;
 export function agpBuckets(days) {
   const buckets = Array.from({ length: BINS }, () => []);
   for (const day of days) {
-    for (let i = 0; i < day.g.length; i++) {
+    // a day carries one sample per minute up to and including its last minute;
+    // that closing sample is 24:00, the same clock as 00:00 of the next day, so
+    // it must not be folded into the first bin
+    const count = Math.min(day.g.length, 1440);
+    for (let i = 0; i < count; i++) {
       const clock = (((day.t || 0) + i) % 1440 + 1440) % 1440;
       buckets[Math.floor(clock / BIN)].push(day.g[i]);
     }

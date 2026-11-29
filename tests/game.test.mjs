@@ -68,3 +68,17 @@ test('a pump scenario keeps its programmed basal infusion', () => {
   const expected = SCENARIO_MAP.firstDay.profile.basalRate / 60;
   assert.ok(Math.abs(game.state.basalInfusion - expected) < 0.2 * expected);
 });
+
+test('a meal with no carbohydrates leaves no undo point and no action', () => {
+  const game = new Game();
+  game.start(SCENARIO_MAP.firstDay);
+  game.begin();
+
+  assert.equal(game.eat([]), null);
+  assert.equal(game.eat([{ food: 'nothing' }]), null);
+  assert.equal(game.eat([{ food: 'cay' }]), null, 'tea has no carbohydrate to count');
+  assert.equal(game.actions.length, 0, 'nothing was decided');
+  assert.equal(game.undoSnap, null, 'nothing to undo');
+  assert.equal(game.state.meals.length, 0);
+  assert.equal(game.logs.length, 1, 'only the scenario-start note');
+});
