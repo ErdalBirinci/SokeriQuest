@@ -264,7 +264,7 @@ if (ledger) {
   const weak = weakestSkill(loadSkills());
   if (weak) {
     const drill = drillFor(weak.id) ? SCENARIOS.find((s) => s.id === drillFor(weak.id)) : null;
-    ledger.innerHTML = `Across ${weak.days} days played in this browser, <b>${weak.label}</b> is the habit that slips most: ${weak.count} of ${weak.days} days.`
+    ledger.innerHTML = `In the last ${weak.days} days played in this browser, <b>${weak.label}</b> is the habit that slips most: ${weak.count} of ${weak.days}. Older days drop out of this ledger, so a habit that is answered again stops leading it.`
       + (drill ? ` The mistake lab has <a href="game.html?scenario=${drill.id}">a four-hour drill for it: ${drill.title}</a>.` : '');
     ledger.hidden = false;
   }
