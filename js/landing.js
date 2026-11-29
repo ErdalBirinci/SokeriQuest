@@ -4,7 +4,7 @@
 
 import { INSULINS, activityOf, fractionUsed } from './model.js';
 import { SCENARIOS } from './data.js';
-import { SKILL_MIN_DAYS, drillFor, loadSkills, weakestSkill } from './skills.js';
+import { SKILL_MIN_DAYS, SKILL_MIN_SLIPS, drillFor, loadSkills, weakestSkill } from './skills.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -275,7 +275,7 @@ if (ledger) {
       : `No days played in this browser yet, so `)
       + `the ledger has ${wait} ${wait === 1 ? 'day' : 'days'} to wait before it names the habit that slips most.`;
   } else {
-    ledger.innerHTML = `Nothing has slipped twice in the last ${state.days} days, so this ledger has no weakest habit to name yet.`;
+    ledger.innerHTML = `Nothing has slipped ${SKILL_MIN_SLIPS} times in the last ${state.days} days, so this ledger has no weakest habit to name yet.`;
   }
   ledger.hidden = false;
 }

@@ -13,7 +13,7 @@ export const SKILL_WINDOW = 7;
 
 /** The smallest sample that may name a habit, and the slips it needs inside the window. */
 export const SKILL_MIN_DAYS = 3;
-export const SKILL_MIN_SLIPS = 2;
+export const SKILL_MIN_SLIPS = 3;
 
 export const SKILL_LABELS = {
   timing: 'bolus timing',
@@ -35,6 +35,14 @@ export function skillFlags(result) {
 }
 
 const empty = () => ({ days: 0, counts: {}, log: [] });
+
+/** Where a habit last slipped, as an index into the window; -1 when it has not. */
+function lastSlip(log, id) {
+  for (let i = log.length - 1; i >= 0; i -= 1) {
+    if (log[i] && log[i][id]) return i;
+  }
+  return -1;
+}
 
 /** Totals read off the window, so the window is the only thing that decides them. */
 function summarize(log) {
@@ -90,18 +98,24 @@ export function recordSkills(result, store = localStorage) {
 
 /**
  * The habit that slips most often in the window, once it holds at least three
- * days and the habit has actually slipped on two of them. Small samples produce
- * confident nonsense, and days that fell out of the window no longer count.
+ * days and the habit has slipped on three of them. Two slips in a week are
+ * usually one bad evening, and a wrong drill costs more than a quiet strip.
+ * A tie goes to the habit that slipped most recently: over one shared window
+ * equal rates mean equal counts, and the fresher slip is the open wound.
  */
 export function weakestSkill(state, { minDays = SKILL_MIN_DAYS, minSlips = SKILL_MIN_SLIPS } = {}) {
   if (!state || state.days < minDays) return null;
+  const log = Array.isArray(state.log) ? state.log : null;
   let worst = null;
+  let worstLast = -1;
   for (const id of Object.keys(SKILL_LABELS)) {
     const count = state.counts[id] || 0;
     if (count < minSlips) continue;
     const rate = count / state.days;
-    if (!worst || rate > worst.rate) {
+    const last = log ? lastSlip(log, id) : -1;
+    if (!worst || rate > worst.rate || (rate === worst.rate && last > worstLast)) {
       worst = { id, label: SKILL_LABELS[id], count, days: state.days, rate };
+      worstLast = last;
     }
   }
   return worst;
