@@ -91,10 +91,11 @@ The end screen does three things beyond a score:
 - **Winnability.** That same reference player is the audit: every scenario must stay
   out of severe lows and land inside its difficulty band, or `npm run audit` fails. A
   scenario nobody can win is a bug.
-- **Honest difficulty.** A difficulty number is not an opinion: each scenario stores the
-  reference player's measured time in range (`refTir`) and the level that result earns,
-  the card shows it, and the audit fails when a day drifts out of its band. A "5" is a
-  day where careful play still finishes below 78% in range.
+- **Honest difficulty.** A difficulty number is not an opinion and not a field someone
+  types: each scenario stores the reference player's measured time in range (`refTir`)
+  and the level is derived from it, the card shows it, and the audit fails when the
+  measurement goes stale — `npm run measure` is the one command that refreshes it. A "5"
+  is a day where careful play still finishes below 78% in range.
 
 The rest of the end screen is built for the second question, not the first:
 

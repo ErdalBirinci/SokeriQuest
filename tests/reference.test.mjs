@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 
 import { SCENARIOS, SCENARIO_MAP } from '../js/data.js';
 import { playReferenceDay, chooseOption, referenceSummary } from '../js/reference.js';
-import { labelProblem, levelFor, MAX_LOW_MINUTES } from '../js/difficulty.js';
+import { BANDS, levelFor, MAX_LOW_MINUTES } from '../js/difficulty.js';
 
-// The same bands the audit tool prints: a day must be winnable *and* no easier
-// than its label says, so a model change cannot quietly turn a "hard" day into
-// a stroll without failing here first.
+// Difficulty is derived from the measurement, so the only thing that can go wrong
+// is a stale measurement: the reference result stored in js/data.js has to equal
+// what the engine produces here. `npm run measure` is the fix when this fails.
 
 for (const scenario of SCENARIOS) {
   test(`a careful player can survive ${scenario.id}`, () => {
@@ -18,11 +18,11 @@ for (const scenario of SCENARIOS) {
     assert.equal(r.minutes.severe, 0, 'no severe low in a well-played day');
     assert.ok(r.minutes.low <= MAX_LOW_MINUTES, `below-70 minutes: ${r.minutes.low}`);
     assert.equal(
-      labelProblem(scenario.difficulty, r.tir),
-      null,
-      `${scenario.id} does not match its difficulty label`,
+      scenario.refTir,
+      r.tir,
+      `${scenario.id}: refTir in js/data.js is stale — run npm run measure`,
     );
-    assert.equal(scenario.refTir, r.tir, `${scenario.id}: refTir in js/data.js is stale`);
+    assert.equal(scenario.difficulty, levelFor(scenario.refTir), `${scenario.id}: difficulty must be derived from refTir`);
   });
 }
 
@@ -43,11 +43,16 @@ test('both ways of catching a low are used by at least one scenario', () => {
   );
 });
 
-test('a difficulty number is earned, not chosen', () => {
-  for (const scenario of SCENARIOS) {
-    const level = levelFor(scenario.refTir);
-    assert.equal(scenario.difficulty, level, `${scenario.id} is labelled ${scenario.difficulty} but measures ${level}`);
+test('the bands are ordered, contiguous and cover every result', () => {
+  // the label is a lookup, so the table is the only place a mistake can hide
+  let expectedFloor = 0;
+  for (const level of [5, 4, 3, 2, 1]) {
+    const [floor, ceiling] = BANDS[level];
+    assert.equal(floor, expectedFloor, `level ${level} must start where the level below ends`);
+    assert.ok(ceiling >= floor, `level ${level} has an inverted band`);
+    expectedFloor = ceiling + 1;
   }
+  assert.equal(expectedFloor, 101, 'the bands must reach 100%');
 });
 
 test('the reference day is deterministic', () => {

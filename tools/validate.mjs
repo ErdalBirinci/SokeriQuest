@@ -9,9 +9,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { FOODS, FOOD_MAP, SCENARIOS, SCENARIO_MAP, INFO } from '../js/data.js';
+import { FOODS, FOOD_MAP, SCENARIOS, SCENARIO_MAP, SCENARIO_SOURCE_RAW, INFO } from '../js/data.js';
 import { INSULINS } from '../js/model.js';
-import { levelFor } from '../js/difficulty.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EFFECT_TYPES = new Set(['sens', 'egp', 'exercise']);
@@ -36,10 +35,12 @@ function checkScenario(sc, problems) {
       at(`${field} claims a difficulty ("${text}"): the pips are measured, the copy should name the mechanism`);
     }
   }
-  // difficulty is earned from the reference player's result, not chosen; the
-  // audit re-measures it, this only catches a half-edited label
+  // difficulty is derived from refTir, so there is nothing to keep in sync here —
+  // but a leftover literal would shadow the derived one and is worth catching
   if (!Number.isInteger(sc.refTir) || sc.refTir < 0 || sc.refTir > 100) at('refTir must be 0–100');
-  else if (levelFor(sc.refTir) !== sc.difficulty) at(`difficulty ${sc.difficulty} does not match refTir ${sc.refTir}% (band says ${levelFor(sc.refTir)})`);
+  if (Object.hasOwn(SCENARIO_SOURCE_RAW.find((s) => s.id === sc.id) || {}, 'difficulty')) {
+    at('difficulty is derived from refTir: remove the literal from js/data.js');
+  }
   if (!Number.isInteger(sc.duration) || sc.duration < 120) at('duration must be at least 120 minutes');
   if (!Number.isInteger(sc.startMin) || sc.startMin < 0 || sc.startMin >= 1440) at('startMin must be inside one day');
   if (!INSULINS[sc.rapid] || INSULINS[sc.rapid].kind !== 'rapid') at(`rapid insulin "${sc.rapid}" is not a rapid analogue`);
