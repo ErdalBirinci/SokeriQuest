@@ -1016,3 +1016,10 @@ h3 { font-size: 17px; letter-spacing: -0.02em; }
 
 /* the measured half of a difficulty label */
 .ref-tir { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+.ledger {
+  margin: 0 0 18px; padding: 12px 14px; border-radius: 10px;
+  background: rgba(155, 140, 255, 0.08); border: 1px solid rgba(155, 140, 255, 0.22);
+  color: var(--text, #dfe7f1); font-size: 14px;
+}
+.ledger a { color: inherit; text-decoration: underline; }

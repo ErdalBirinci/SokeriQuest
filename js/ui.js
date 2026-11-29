@@ -17,6 +17,8 @@ import { bodyLines, meanOf } from './variants.js';
 import { uncertaintyBand } from './uncertainty.js';
 import { checkTimes, lastReading, readingsAt, trendSentence } from './blind.js';
 import { hideGrams, mealDoses } from './carbs.js';
+import { recordSkills } from './skills.js';
+import { protocolReview } from './protocol.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
 import { saveDay, loadDays } from './history.js';
@@ -424,6 +426,8 @@ export class UI {
     });
     $('resumeDrop').addEventListener('click', () => {
       clearDayProgress();
+    // the ledger remembers which habit this day tested, in this browser only
+    if (!res.shared) recordSkills(res);
       this.saved = null;
       $('resume').hidden = true;
     });
@@ -1179,6 +1183,7 @@ export class UI {
     if (!ghost) legend.hidden = true;
     this.renderCarefulDiff(res);
     this.renderUncertainty(res);
+    this.renderProtocol(res);
 
     open('overlayEnd');
     requestAnimationFrame(() => {
@@ -1371,6 +1376,23 @@ export class UI {
       const maxWidth = Math.round(Math.max(...widths));
       note.textContent = `The same decisions replayed with the carb count and insulin sensitivity each off by 10–15%: four days, and the shaded band is where they land. The line moves by ${width} mg/dL on average, and up to ${maxWidth} at its widest. Inside that band the shape is your decisions; the exact number is the model.`;
     };
+  }
+
+
+  /* The steps a day is supposed to follow, marked from the choices made. */
+  renderProtocol(res) {
+    const wrap = $('endProtocolWrap');
+    const list = $('endProtocol');
+    const note = $('endProtocolNote');
+    const steps = protocolReview(res.scenario, res.actions || []);
+    if (!steps.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    list.innerHTML = steps.map((step) => {
+      const verdict = step.done ? 'kept' : step.picked === null ? 'not reached' : 'skipped';
+      return `<li class="${step.done ? 'good' : 'warn'}"><b>${step.label}</b><span>${verdict}</span><span class="muted">${step.done ? '' : `the protocol step was: ${step.bestLabel}`}</span></li>`;
+    }).join('');
+    const kept = steps.filter((s) => s.done).length;
+    note.textContent = `${kept} of ${steps.length} protocol step${steps.length === 1 ? '' : 's'} ${kept === 1 ? 'was' : 'were'} kept. These are the steps this day can judge from your own decisions; nothing here is a medical instruction.`;
   }
 
 
