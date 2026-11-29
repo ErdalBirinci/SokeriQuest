@@ -9,6 +9,16 @@
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <meta name="theme-color" content="#070c13" />
+<meta property="og:type" content="website" />
+<meta property="og:site_name" content="SokeriQuest" />
+<meta property="og:title" content="SokeriQuest — play a day of glucose decisions" />
+<meta property="og:description" content="Eleven scenarios, one engine: match rapid insulin to fast and slow carbs and keep the line between 70 and 180." />
+<meta property="og:image" content="https://erdalbirinci.github.io/SokeriQuest/og.png" />
+<meta property="og:image:width" content="1200" />
+<meta property="og:image:height" content="630" />
+<meta property="og:image:alt" content="SokeriQuest: one day, two curves, keep them in range." />
+<meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:image" content="https://erdalbirinci.github.io/SokeriQuest/og.png" />
 </head>
 <body>
 <a class="skip" href="#simBoard">Skip to the simulation</a>
@@ -60,6 +70,13 @@
     </div>
   </div>
 
+  <div class="micro" id="micro" role="dialog" aria-labelledby="microQ" hidden>
+    <p class="micro-kicker">Quick check</p>
+    <p class="micro-q" id="microQ"></p>
+    <div class="micro-opts" id="microOpts"></div>
+    <p class="micro-why" id="microWhy" hidden></p>
+  </div>
+
   <div class="situation">
     <div class="situation-left">
       <span class="scen-name" id="scenName">Scenario</span>
@@ -76,8 +93,10 @@
           <span class="lg lg-pred"><i></i>Forecast (4 h)</span>
           <span class="lg lg-carb"><i></i>Carb absorption</span>
           <span class="lg lg-ins"><i></i>Insulin action</span>
+          <span class="lg lg-ghost" hidden><i></i>Careful play</span>
         </div>
         <div class="chart-tools">
+          <button id="btnGhost" class="tiny-btn" title="Show the same day played carefully" aria-pressed="false">Ghost</button>
           <button id="btnLayers" class="tiny-btn active" title="Toggle layers">Layers</button>
         </div>
       </div>
@@ -149,6 +168,11 @@
     </aside>
   </main>
 
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button class="tiny-btn" id="toastUndo" type="button">Undo</button>
+  </div>
+
   <div class="dock">
     <button class="act act-insulin" data-act="bolus">
       <span class="act-ico">💉</span>
@@ -185,6 +209,14 @@
         Pick one and try to stay in range.
       </p>
     </div>
+    <div class="resume" id="resume" hidden>
+      <p class="resume-text" id="resumeText"></p>
+      <div class="resume-actions">
+        <button class="btn primary btn-sm" id="resumeGo" type="button">Continue</button>
+        <button class="btn ghost btn-sm" id="resumeDrop" type="button">Start over</button>
+      </div>
+    </div>
+    <div class="progress" id="selectProgress" hidden></div>
     <div class="scen-grid" id="scenGrid"></div>
     <div class="challenge">
       <label for="targetInput">Class challenge</label>
@@ -353,6 +385,10 @@
     <p class="end-ghost" id="endGhost" hidden></p>
     <p class="end-target" id="endTarget" hidden></p>
     <div class="end-metrics" id="endMetrics"></div>
+    <div class="end-section" id="endMoments" hidden>
+      <h3>The three moments that decided the day</h3>
+      <ul class="end-moments" id="endMomentList"></ul>
+    </div>
     <div class="end-notes">
       <h3>What this day taught</h3>
       <ul id="endNotes"></ul>

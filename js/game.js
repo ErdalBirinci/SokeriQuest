@@ -10,6 +10,11 @@ import { dayMetrics } from './metrics.js';
 const FORECAST_LABEL = { low: 'below 70', range: '70–180', high: 'above 180' };
 const classify = (g) => (g < 70 ? 'low' : g > 180 ? 'high' : 'range');
 
+const clock = (startMin, t) => {
+  const m = ((Math.round(startMin + t) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+};
+
 export class Game {
   constructor() {
     this.listeners = {};
@@ -32,6 +37,11 @@ export class Game {
     this.mealsEaten = 0;
     this.prediction = [];
     this.predTick = -99;
+    // the forecast frozen at the last decision, and the promise it made
+    this.decisionForecast = null;
+    this.pendingForecast = null;
+    // one step back, for the dose that was typed instead of intended
+    this.undoSnap = null;
     this.lastBolusAt = -999;
     this.lastMealAt = -999;
     this.result = null;
@@ -102,6 +112,7 @@ export class Game {
       M.advance(this.state, this.profile, 1);
       this.postMinute(before);
       this.resolvePredictions();
+      this.checkForecast();
 
       if (this.state.t >= this.scenario.duration) {
         this.finish();
@@ -168,10 +179,87 @@ export class Game {
     this.predTick = this.state.t;
   }
 
+  /**
+   * Freeze the forecast at the moment of a decision.
+   *
+   * The chart already shows where the line is heading, but a forecast that keeps
+   * being redrawn is never wrong: it moves with the glucose. A copy taken at the
+   * decision and held for ninety minutes can be compared with what happened, and
+   * that comparison is the lesson.
+   */
+  captureForecast() {
+    if (!this.state) return;
+    const points = M.predict(this.state, this.profile, 90);
+    if (points.length < 2) return;
+    this.decisionForecast = { t: this.state.t, points };
+    const predicted = Math.round(points[points.length - 1].g);
+    this.pendingForecast = { t: this.state.t, due: this.state.t + 90, predicted };
+  }
+
+  checkForecast() {
+    const f = this.pendingForecast;
+    if (!f || this.state.t < f.due) return;
+    this.pendingForecast = null;
+    const actual = Math.round(this.state.g);
+    const delta = actual - f.predicted;
+    const verdict = Math.abs(delta) <= 30
+      ? 'as forecast'
+      : delta > 0 ? `${delta} higher than forecast` : `${Math.abs(delta)} lower than forecast`;
+    this.log(
+      Math.abs(delta) <= 30 ? 'good' : 'warn',
+      `Forecast at ${clock(this.scenario.startMin, f.t)} was ${f.predicted}; ninety minutes later the line is ${actual} (${verdict})`,
+      '🔮',
+    );
+    this.emit('change');
+  }
+
   /* ---------- actions ---------- */
+
+  /** Remember the world just before a dose, so a fat finger is not a whole day. */
+  pushUndo(label) {
+    if (!this.state) return;
+    try {
+      this.undoSnap = {
+        label,
+        state: structuredClone(this.state),
+        logs: this.logs.slice(),
+        actions: this.actions.slice(),
+        counters: {
+          totalInsulin: this.totalInsulin,
+          lastBolusAt: this.lastBolusAt,
+          lastMealAt: this.lastMealAt,
+          stackEvents: this.stackEvents,
+          preBoluses: this.preBoluses,
+          mealsEaten: this.mealsEaten,
+        },
+        prediction: this.prediction,
+        decisionForecast: this.decisionForecast,
+        pendingForecast: this.pendingForecast,
+      };
+    } catch {
+      this.undoSnap = null;
+    }
+  }
+
+  undo() {
+    const s = this.undoSnap;
+    if (!s) return false;
+    this.state = s.state;
+    this.logs = s.logs;
+    this.actions = s.actions;
+    Object.assign(this, s.counters);
+    this.prediction = s.prediction;
+    this.decisionForecast = s.decisionForecast;
+    this.pendingForecast = s.pendingForecast;
+    this.undoSnap = null;
+    this.recomputePrediction();
+    this.emit('change');
+    return true;
+  }
 
   bolus(units, insulinId) {
     if (!this.state || units <= 0) return;
+    this.pushUndo(`Bolus ${units} U`);
     const iobBefore = M.iob(this.state);
     const rate = M.glucoseRate(this.state, this.profile);
     const ins = M.INSULINS[insulinId];
@@ -190,12 +278,14 @@ export class Game {
       this.log('ins', `Bolus ${units} U ${ins ? ins.name : ''}`, '💉');
     }
 
+    this.captureForecast();
     this.recomputePrediction();
     this.emit('change');
   }
 
   eat(items) {
     if (!this.state) return null;
+    this.pushUndo('Meal');
     this.record({ k: 'eat', items: items.map((it) => [it.food, it.n || 1]) });
     let carbs = 0;
     const names = [];
@@ -220,6 +310,7 @@ export class Game {
       }
     }
     this.log('carb', `${names.join(' + ')} · ${Math.round(carbs)} g`, '🍽️');
+    this.captureForecast();
     this.recomputePrediction();
     this.emit('change');
     return carbs;
@@ -227,19 +318,23 @@ export class Game {
 
   tempBasal(percent, durMin) {
     if (!this.state) return;
+    this.pushUndo(`Temporary basal ${percent}%`);
     this.record({ k: 'temp', p: percent, d: durMin });
     M.setTempBasal(this.state, percent, durMin);
     this.log('note', `Temporary basal ${percent}% · ${durMin / 60} h`, '⚙️');
+    this.captureForecast();
     this.recomputePrediction();
     this.emit('change');
   }
 
   basalInjection(units) {
     if (!this.state || units <= 0) return;
+    this.pushUndo(`Long-acting ${units} U`);
     this.record({ k: 'glar', u: units });
     M.addBasalInjection(this.state, units, 'glarjin');
     this.totalInsulin += units;
     this.log('ins', `Long-acting ${units} U`, '💧');
+    this.captureForecast();
     this.recomputePrediction();
     this.emit('change');
   }
@@ -275,6 +370,7 @@ export class Game {
       this.log('note', `Forecast: ${opt.label} in two hours`, '🔮');
     }
     this.status = 'running';
+    this.captureForecast();
     this.recomputePrediction();
     this.emit('change');
 
@@ -366,6 +462,25 @@ export class Game {
     };
     this.status = 'ended';
     this.emit('end', this.result);
+  }
+
+  /** Pick up a day that was saved mid-play. */
+  restore(saved) {
+    const sc = SCENARIOS.find((s) => s.id === saved.id);
+    if (!sc || !saved.state) return false;
+    this.start(sc);
+    this.state = saved.state;
+    this.logs = saved.logs || [];
+    this.actions = saved.actions || [];
+    this.fired = new Set(saved.fired || []);
+    Object.assign(this, saved.counters || {});
+    this.decisionForecast = saved.decisionForecast || null;
+    this.pendingForecast = saved.pendingForecast || null;
+    this.undoSnap = null;
+    this.status = 'paused';
+    this.recomputePrediction();
+    this.emit('change');
+    return true;
   }
 
   get elapsedMinutes() {
