@@ -61,6 +61,19 @@ test('the next day is the drill for the habit that slips most', () => {
   assert.equal(nextDay(state, 'lateDinner').id, drillFor(weakestSkill(state).id));
 });
 
+test('the ledger names a drill with no fallback and no saved days', () => {
+  const store = memory();
+  const lowDay = { flags: {}, stackEvents: 0, minutes: { low: 20, vhigh: 0 } };
+  recordSkills(lowDay, store);
+  recordSkills(lowDay, store);
+  recordSkills(lowDay, store);
+  // no fallbackId: the strip still has a day to offer after the history is cleared
+  assert.deepEqual(nextDay(loadSkills(store)), {
+    id: 'microHypo',
+    why: { label: 'avoiding lows', count: 3, days: 3 },
+  });
+});
+
 test('without enough days the next day stays the caller\'s pick', () => {
   const store = memory();
   recordSkills(lateDay, store);

@@ -203,22 +203,27 @@ export class UI {
       today.onclick = () => { this.weekDay = null; this.openIntro(dsc.id, entry); };
     }
 
-    /* the day that fits what this browser has actually played */
+    /* the day that fits what this browser has played, when it has played */
     const next = $('stripNext');
     const days = loadDays();
+    let pick = null;
+    let recent = [];
+    let avg = 0;
     if (days.length) {
       const tirOf = (d) => Math.round((d.g.filter((g) => g >= 70 && g <= 180).length / d.g.length) * 100);
-      const recent = days.slice(-3);
-      const avg = Math.round(recent.reduce((a, d) => a + tirOf(d), 0) / recent.length);
+      recent = days.slice(-3);
+      avg = Math.round(recent.reduce((a, d) => a + tirOf(d), 0) / recent.length);
       const wantLevel = avg < 60 ? 2 : avg < 80 ? 3 : 4;
       const played = new Set(days.map((d) => d.s));
       const pool = SCENARIOS.filter((s) => !s.micro);
       const unplayed = pool.filter((s) => !played.has(s.id));
       const byFit = (a, b) => Math.abs(a.difficulty - wantLevel) - Math.abs(b.difficulty - wantLevel);
-      const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
-      // the habit that keeps slipping outranks the difficulty fit: a day already
-      // met is still the right next day when it is the one the ledger names
-      const suggested = nextDay(loadSkills(), pick.id) || { id: pick.id, why: null };
+      pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
+    }
+    // The habit ledger does not depend on the saved days: three days in this
+    // browser are enough to name the next drill, even when the history was cleared.
+    const suggested = nextDay(loadSkills(), pick ? pick.id : null);
+    if (suggested) {
       const drill = suggested.why ? SCENARIO_MAP[suggested.id] : null;
       next.hidden = false;
       shown += 1;
