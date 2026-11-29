@@ -7,7 +7,7 @@ import { dailyFor, dailyKey, withTweak } from './daily.js';
 import {
   loadWeek, startWeek, clearWeek, currentWeekDay, recordWeekDay, weekProgress,
 } from './week.js';
-import { parseCgm, cgmSummary } from './cgm.js';
+import { parseCgm, cgmSummary, alignToDay } from './cgm.js';
 import {
   INSULINS, iob, cob, insulinActivity, carbRate, fractionUsed,
   glucoseState, trendInfo, glucoseRate, mealPeakMinutes, explainWindow,
@@ -106,9 +106,7 @@ export class UI {
     this.game.on('end', (res) => this.showEnd(res));
     this.render();
     this.renderProgress();
-    this.renderDaily();
-    this.renderNext();
-    this.renderWeek();
+    this.renderPickStrip();
     this.offerResume();
     this.maybeGate();
 
@@ -168,56 +166,75 @@ export class UI {
     note.append(a);
   }
 
-  /* ==================== today, and what to play next ==================== */
+  /* ==================== one strip: today, next, the week ==================== */
 
   /*
-   * The daily challenge is the same day for everyone without a server: a pool
-   * of vetted variations, picked by counting calendar days. The pool is
-   * generated and checked by `npm run daily`, so a daily day is never a day
-   * nobody measured.
+   * Three ways in, one compact strip: today's challenge, the day that fits the
+   * last three results, and the week. Each item is its own button, so a strip
+   * with one item hidden still reads as a single row.
    */
-  renderDaily() {
-    const el = $('dailyCard');
-    if (!el) return;
-    const entry = dailyFor(new Date());
-    const sc = SCENARIO_MAP[entry.id];
-    if (!sc) { el.hidden = true; return; }
-    el.hidden = false;
-    el.innerHTML = `
-      <div class="dc-copy">
-        <span class="dc-kicker">Today's day · ${dailyKey()}</span>
-        <h2>${sc.icon} ${sc.title}</h2>
-        <p>${entry.label} · a careful player finishes at ${entry.tir}% in range · ${sc.duration / 60} h</p>
-      </div>
-      <button class="btn primary btn-sm" id="dailyGo" type="button">Play today</button>`;
-    $('dailyGo').addEventListener('click', () => { this.weekDay = null; this.openIntro(sc.id, entry); });
-  }
+  renderPickStrip() {
+    const strip = $('pickStrip');
+    if (!strip) return;
+    let shown = 0;
 
-  /* One suggestion from the days actually saved: the level that fits the last
-     three results, preferring a day this browser has not played yet. */
-  renderNext() {
-    const el = $('nextCard');
-    if (!el) return;
+    const today = $('stripToday');
+    const entry = dailyFor(new Date());
+    const dsc = SCENARIO_MAP[entry.id];
+    today.hidden = !dsc;
+    if (dsc) {
+      shown += 1;
+      today.innerHTML = `<span class="si-k">Today · ${dailyKey()}</span>
+        <b>${dsc.icon} ${dsc.title}</b>
+        <small>${entry.label} · careful ${entry.tir}%</small>`;
+      today.onclick = () => { this.weekDay = null; this.openIntro(dsc.id, entry); };
+    }
+
+    /* the day that fits what this browser has actually played */
+    const next = $('stripNext');
     const days = loadDays();
-    if (!days.length) { el.hidden = true; return; }
-    const tirOf = (d) => Math.round((d.g.filter((g) => g >= 70 && g <= 180).length / d.g.length) * 100);
-    const recent = days.slice(-3);
-    const avg = Math.round(recent.reduce((a, d) => a + tirOf(d), 0) / recent.length);
-    const wantLevel = avg < 60 ? 2 : avg < 80 ? 3 : 4;
-    const played = new Set(days.map((d) => d.s));
-    const pool = SCENARIOS.filter((s) => !s.micro);
-    const unplayed = pool.filter((s) => !played.has(s.id));
-    const byFit = (a, b) => Math.abs(a.difficulty - wantLevel) - Math.abs(b.difficulty - wantLevel);
-    const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
-    el.hidden = false;
-    el.innerHTML = `
-      <div class="dc-copy">
-        <span class="dc-kicker">Next for you</span>
-        <h2>${pick.icon} ${pick.title}</h2>
-        <p>Your last ${recent.length === 1 ? 'day averaged' : `${recent.length} days averaged`} ${avg}% in range, so this one is pitched at ${pick.refTir}% for a careful player.</p>
-      </div>
-      <button class="btn ghost btn-sm" id="nextGo" type="button">Open it</button>`;
-    $('nextGo').addEventListener('click', () => this.openIntro(pick.id));
+    if (days.length) {
+      const tirOf = (d) => Math.round((d.g.filter((g) => g >= 70 && g <= 180).length / d.g.length) * 100);
+      const recent = days.slice(-3);
+      const avg = Math.round(recent.reduce((a, d) => a + tirOf(d), 0) / recent.length);
+      const wantLevel = avg < 60 ? 2 : avg < 80 ? 3 : 4;
+      const played = new Set(days.map((d) => d.s));
+      const pool = SCENARIOS.filter((s) => !s.micro);
+      const unplayed = pool.filter((s) => !played.has(s.id));
+      const byFit = (a, b) => Math.abs(a.difficulty - wantLevel) - Math.abs(b.difficulty - wantLevel);
+      const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
+      next.hidden = false;
+      shown += 1;
+      next.innerHTML = `<span class="si-k">Next for you</span>
+        <b>${pick.icon} ${pick.title}</b>
+        <small>last ${recent.length === 1 ? 'day' : `${recent.length} days`} ${avg}% · pitched at ${pick.refTir}%</small>`;
+      next.onclick = () => this.openIntro(pick.id);
+    } else {
+      next.hidden = true;
+    }
+
+    const week = $('stripWeek');
+    const state = loadWeek();
+    const progress = weekProgress(state);
+    week.hidden = false;
+    shown += 1;
+    if (!progress) {
+      week.innerHTML = '<span class="si-k">The week</span><b>Five linked days</b><small>yesterday carries into today</small>';
+      week.onclick = () => { startWeek(); this.openWeekDay(); };
+    } else {
+      const day = currentWeekDay(state);
+      const title = progress.done ? 'Week complete' : `${SCENARIO_MAP[day.id].icon} ${SCENARIO_MAP[day.id].title}`;
+      week.innerHTML = `<span class="si-k">Week · ${progress.done ? '5 of 5' : `day ${progress.dayNumber} of ${progress.of}`}</span>
+        <b>${title}</b>
+        <small>${progress.avg ? `${progress.avg}% average so far` : 'five days, one patient'}</small>`;
+      week.onclick = () => {
+        // a finished week starts again from day one
+        if (progress.done) { clearWeek(); startWeek(); }
+        this.openWeekDay();
+      };
+    }
+
+    strip.hidden = shown === 0;
   }
 
   /** Shown once per browser, before the first day. */
@@ -227,45 +244,6 @@ export class UI {
     if (seen) return;
     $('overlaySelect').inert = true;
     open('overlayGate');
-  }
-
-  /* ==================== the week ==================== */
-
-  renderWeek() {
-    const el = $('weekCard');
-    if (!el) return;
-    const state = loadWeek();
-    const progress = weekProgress(state);
-    el.hidden = false;
-    if (!progress) {
-      el.innerHTML = `
-        <div class="dc-copy">
-          <span class="dc-kicker">The week</span>
-          <h2>Five days, one patient</h2>
-          <p>A training day leaves muscles sensitive; a late dinner leaves a short night. Yesterday keeps its consequences.</p>
-        </div>
-        <button class="btn ghost btn-sm" id="weekStart" type="button">Start the week</button>`;
-      $('weekStart').addEventListener('click', () => {
-        startWeek();
-        this.renderWeek();
-        this.openWeekDay();
-      });
-      return;
-    }
-    const day = currentWeekDay(state);
-    const title = progress.done ? 'Week complete' : `${SCENARIO_MAP[day.id].icon} ${SCENARIO_MAP[day.id].title}`;
-    el.innerHTML = `
-      <div class="dc-copy">
-        <span class="dc-kicker">The week · ${progress.done ? '5 of 5' : `day ${progress.dayNumber} of ${progress.of}`}</span>
-        <h2>${title}</h2>
-        <p>${progress.avg ? `Average so far: ${progress.avg}% in range. ` : ''}${progress.done ? 'Every day played.' : (day.why || 'A five-day week that carries yesterday into today.')}</p>
-      </div>
-      <button class="btn ghost btn-sm" id="weekGo" type="button">${progress.done ? 'Start again' : 'Continue'}</button>`;
-    $('weekGo').addEventListener('click', () => {
-      if (progress.done) { clearWeek(); startWeek(); }
-      this.renderWeek();
-      this.openWeekDay();
-    });
   }
 
   /** Start the week day that is next, with whatever yesterday left behind. */
@@ -730,9 +708,7 @@ export class UI {
     this.game.reset();
     this.renderProgress();
     this.buildScenarioCards();
-    this.renderDaily();
-    this.renderNext();
-    this.renderWeek();
+    this.renderPickStrip();
     this.offerResume();
     if (location.search) history.replaceState(null, '', location.pathname);
     close('overlayEnd');
@@ -1186,13 +1162,25 @@ export class UI {
     try {
       const parsed = parseCgm(await file.text());
       if (parsed.error) { note.textContent = parsed.error; return; }
-      const own = parsed.series;
-      const s = cgmSummary(own);
-      note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. Nothing was uploaded or saved.`;
-      $('endOwnWrap').hidden = false;
+      const s = cgmSummary(parsed.series);
       const res = this.lastEnd;
+      $('endOwnWrap').hidden = false;
+      // the file is placed on the scenario's clock, not stretched across it
+      const aligned = alignToDay(parsed, res.scenario.startMin, res.scenario.duration);
+      const where = parsed.startMin === null
+        ? 'No timestamps in the file, so the dashed line starts where this scenario starts: the shape is comparable, the time of day is not.'
+        : `Placed on the same clock: the file starts at ${fmt(parsed.startMin)}.`;
+      if (!aligned.series.length) {
+        note.textContent = `${s.count} readings were found, but none fall inside this scenario's window (${fmt(res.scenario.startMin)} to ${fmt(res.scenario.startMin + res.scenario.duration)}). A day from another time of day cannot be lined up with this one.`;
+        $('endOwnChart').innerHTML = '';
+        return;
+      }
+      const dropped = aligned.dropped
+        ? ` ${aligned.dropped} readings outside this scenario's window were left out.`
+        : '';
+      note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. ${where}${dropped} Nothing was uploaded or saved.`;
       requestAnimationFrame(() => {
-        drawDayChart($('endOwnChart'), res.series, res.scenario.duration, res.scenario.startMin, own);
+        drawDayChart($('endOwnChart'), res.series, res.scenario.duration, res.scenario.startMin, aligned.series);
       });
     } catch {
       note.textContent = 'That file could not be read. A plain CSV export works best.';

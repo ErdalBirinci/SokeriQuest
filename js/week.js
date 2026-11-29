@@ -29,10 +29,6 @@ export const CARRY = {
     effect: { type: 'egp', value: 0.15, dur: 300, label: 'Tension in the shoulders' },
     why: 'A tense day keeps stress hormones up for a few hours after it ends.',
   },
-  steroidDay: {
-    effect: { type: 'egp', value: 0.15, dur: 360, label: 'Steroid still on board' },
-    why: 'The tablet from yesterday is not finished with the day.',
-  },
 };
 
 export function loadWeek() {

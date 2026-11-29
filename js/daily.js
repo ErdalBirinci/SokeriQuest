@@ -659,10 +659,11 @@ export function dailyKey(date = new Date()) {
 
 /** The scenario as it is played today: the same day plus its condition. */
 export function withTweak(scenario, entry) {
-  if (!entry || !entry.tweak) return scenario;
+  if (!entry) return scenario;
+  // even a plain day says it is today's day: the label is the context, not the tweak
   return {
     ...scenario,
-    startEffects: [...(scenario.startEffects || []), entry.tweak],
+    startEffects: entry.tweak ? [...(scenario.startEffects || []), entry.tweak] : (scenario.startEffects || []),
     dailyLabel: entry.label,
   };
 }
