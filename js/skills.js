@@ -2,14 +2,18 @@
    skills.js — the habits a player keeps getting wrong
    Seventeen days are a curriculum only if something remembers what
    the last few days said. This keeps a rolling window of the last
-   ten days in this browser, never on a server, and drops a day once
+   seven days in this browser, never on a server, and drops a day once
    it is old enough that the habit it tested has been answered since.
    ============================================================ */
 
 const KEY = 'sq:skills';
 
 /** How far back the ledger looks. Older days leave, so an old slip cannot vote forever. */
-export const SKILL_WINDOW = 10;
+export const SKILL_WINDOW = 7;
+
+/** The smallest sample that may name a habit, and the slips it needs inside the window. */
+export const SKILL_MIN_DAYS = 3;
+export const SKILL_MIN_SLIPS = 2;
 
 export const SKILL_LABELS = {
   timing: 'bolus timing',
@@ -89,7 +93,7 @@ export function recordSkills(result, store = localStorage) {
  * days and the habit has actually slipped on two of them. Small samples produce
  * confident nonsense, and days that fell out of the window no longer count.
  */
-export function weakestSkill(state, { minDays = 3, minSlips = 2 } = {}) {
+export function weakestSkill(state, { minDays = SKILL_MIN_DAYS, minSlips = SKILL_MIN_SLIPS } = {}) {
   if (!state || state.days < minDays) return null;
   let worst = null;
   for (const id of Object.keys(SKILL_LABELS)) {

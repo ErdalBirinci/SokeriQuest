@@ -4,7 +4,7 @@
 
 import { INSULINS, activityOf, fractionUsed } from './model.js';
 import { SCENARIOS } from './data.js';
-import { drillFor, loadSkills, weakestSkill } from './skills.js';
+import { SKILL_MIN_DAYS, drillFor, loadSkills, weakestSkill } from './skills.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
@@ -261,11 +261,21 @@ if (tabs) {
 
 const ledger = $('#skillLedger');
 if (ledger) {
-  const weak = weakestSkill(loadSkills());
+  const state = loadSkills();
+  const weak = weakestSkill(state);
   if (weak) {
     const drill = drillFor(weak.id) ? SCENARIOS.find((s) => s.id === drillFor(weak.id)) : null;
     ledger.innerHTML = `In the last ${weak.days} days played in this browser, <b>${weak.label}</b> is the habit that slips most: ${weak.count} of ${weak.days}. Older days drop out of this ledger, so a habit that is answered again stops leading it.`
       + (drill ? ` The mistake lab has <a href="game.html?scenario=${drill.id}">a four-hour drill for it: ${drill.title}</a>.` : '');
-    ledger.hidden = false;
+  } else if (state.days < SKILL_MIN_DAYS) {
+    /* the ledger is not empty, it is only too young to name anything */
+    const wait = SKILL_MIN_DAYS - state.days;
+    ledger.innerHTML = (state.days
+      ? `Played ${state.days} ${state.days === 1 ? 'day' : 'days'} in this browser, so `
+      : `No days played in this browser yet, so `)
+      + `the ledger has ${wait} ${wait === 1 ? 'day' : 'days'} to wait before it names the habit that slips most.`;
+  } else {
+    ledger.innerHTML = `Nothing has slipped twice in the last ${state.days} days, so this ledger has no weakest habit to name yet.`;
   }
+  ledger.hidden = false;
 }
