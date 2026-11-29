@@ -436,7 +436,7 @@ export function drawBolusCurve(canvas, ins, units) {
 }
 
 /** End-of-day summary chart. */
-export function drawDayChart(svg, series, duration, startMin, ghost = null) {
+export function drawDayChart(svg, series, duration, startMin, ghost = null, extra = []) {
   if (!svg) return;
   const w = svg.clientWidth || 640;
   const h = svg.clientHeight || 110;
@@ -457,6 +457,13 @@ export function drawDayChart(svg, series, duration, startMin, ghost = null) {
     let gd = '';
     ghost.forEach((p, i) => { gd += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });
     parts.push(`<path d="${gd}" fill="none" stroke="#9b8cff" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.85" stroke-linejoin="round"/>`);
+  }
+  // alternates: the same decisions on a different body, drawn behind the day
+  for (const line of extra) {
+    if (!line.series || !line.series.length) continue;
+    let ed = '';
+    line.series.forEach((p, i) => { ed += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });
+    parts.push(`<path d="${ed}" fill="none" stroke="${line.color || '#7fd4ff'}" stroke-width="1.1" opacity="0.8" stroke-linejoin="round"/>`);
   }
   let d = '';
   series.forEach((p, i) => { d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`; });

@@ -14,7 +14,8 @@
     "measure": "node tools/measure.mjs",
     "og": "node tools/og.mjs",
     "daily": "node tools/daily.mjs",
-    "worksheet": "node tools/worksheet.mjs"
+    "worksheet": "node tools/worksheet.mjs",
+    "lesson": "node tools/lesson-audit.mjs"
   },
   "license": "MIT",
   "devDependencies": {

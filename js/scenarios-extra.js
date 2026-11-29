@@ -330,8 +330,9 @@ export const EXTRA_SCENARIOS = [
     duration: 300,
     rapid: 'aspart',
     basalMode: 'pump',
-    profile: { weight: 74, isf: 47, icr: 11, basalRate: 0.78, startGlucose: 92, egpBaseline: 0.56 },
+    profile: { weight: 74, isf: 47, icr: 11, basalRate: 0.78, startGlucose: 76, egpBaseline: 0.56 },
     goals: ['Treat a night low early, and leave something behind for the morning'],
+    startEffects: [{ type: 'egp', value: -0.15, dur: 90, label: 'Overnight dip' }],
     intro: '03:00. The alarm you set goes off: 92 mg/dL and falling. The house is quiet, and the temptation is to deal with it in the morning.',
     events: [
       {
