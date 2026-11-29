@@ -211,19 +211,27 @@ export class UI {
     // a day picked up from the browser
     $('resumeGo').addEventListener('click', () => {
       const saved = this.saved || loadDayProgress();
-      if (!saved || !this.game.restore(saved)) { this.offerResume(); return; }
+      if (!saved) { this.offerResume(); return; }
       this.saved = null;
       $('resume').hidden = true;
-      close('overlaySelect');
-      this.game.status = 'running';
-      $('btnPause').textContent = '❙❙';
+      this.chart.ghost = null;
       this.acc = 0;
       this.lastRenderKey = '';
       this.lastSpoken = -99;
       this.lastSaveAt = 0;
-      this.chart.ghost = null;
+      // close the picker first: if the saved minute holds an unanswered situation,
+      // restore opens it and it must not land behind this overlay
+      close('overlaySelect');
+      if (!this.game.restore(saved)) {
+        open('overlaySelect');
+        this.offerResume();
+        return;
+      }
+      const waiting = this.game.status === 'event';
+      if (!waiting) this.game.status = 'running';
+      $('btnPause').textContent = waiting ? '▶' : '❙❙';
       this.render();
-      this.showToast('Day restored — welcome back', false);
+      this.showToast(waiting ? 'Day restored — a situation is still waiting' : 'Day restored — welcome back', false);
     });
     $('resumeDrop').addEventListener('click', () => {
       clearDayProgress();
@@ -1284,6 +1292,15 @@ export class UI {
       this.chart.decisionForecast = game.decisionForecast;
       this.chart.ghost = this.ghost;
       this.chart.render();
+
+      // say which forecast is on screen, in the legend and in the chart's label
+      const shown = this.chart.activeForecast();
+      const frozen = shown?.kind === 'frozen';
+      const legend = $('predLegend');
+      legend.classList.toggle('frozen', frozen);
+      legend.lastElementChild.textContent = frozen
+        ? `Forecast from ${fmt(sc.startMin + shown.at)}`
+        : 'Forecast · next 4 h';
 
       let inR = 0;
       let sum = 0;
