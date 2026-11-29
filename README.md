@@ -78,6 +78,25 @@ The model (`js/model.js`, documented in [MODEL.md](MODEL.md)) tracks:
 produce the same day. That is what makes the tests, the reference day and the share
 link possible.
 
+## During the day
+
+Four things are visible while the day is still happening, because that is when they can
+still change it:
+
+- **A frozen forecast.** Every dose or choice snapshots a ninety-minute forecast in amber;
+  ninety minutes later the log compares it with what the line actually did. A forecast
+  that is redrawn every five minutes can never be wrong, which is why it teaches nothing.
+- **The careful line, live.** The Ghost button in the chart header draws the reference
+  player's day up to the current minute.
+- **A quick check.** One question every third decision, at most three a day, chosen from
+  what has actually gone wrong so far (stacking, no pre-bolus, lows, highs). It pauses,
+  explains and resumes.
+- **One step back.** A dose or meal can be undone for a few seconds, so a typed 30 instead
+  of 3 is a small mistake instead of the whole day.
+
+A day is saved as you play it (`js/resume.js`): the scenario screen offers to continue a
+day paused at 14:20 rather than throwing it away on a refresh.
+
 ## The debrief
 
 The end screen does three things beyond a score:
@@ -88,6 +107,8 @@ The end screen does three things beyond a score:
 - **A reference ghost.** A dashed line shows the same scenario played carefully by a
   headless player (`js/reference.js`), so you can compare your day with a good one
   rather than with a number.
+- **Three moments.** The lowest point, the highest point and the longest stretch out of
+  range, each with the closest decision beside it, so the day reads as three causes.
 - **Winnability.** That same reference player is the audit: every scenario must stay
   out of severe lows and land inside its difficulty band, or `npm run audit` fails. A
   scenario nobody can win is a bug.

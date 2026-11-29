@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>SokeriQuest social card</title>
+<style>
+  :root {
+    --bg: #070c13;
+    --ink: #e9eff8;
+    --muted: #8fa0b8;
+    --mint: #3ee0b0;
+    --amber: #ffb454;
+    --violet: #9b8cff;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    width: 1200px; height: 630px; overflow: hidden;
+    background:
+      radial-gradient(900px 500px at 78% 8%, rgba(43, 35, 96, 0.75), transparent 62%),
+      radial-gradient(760px 460px at 6% 96%, rgba(12, 74, 68, 0.7), transparent 60%),
+      var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+    display: grid; grid-template-columns: 1.05fr 0.95fr; align-items: center;
+    padding: 64px 70px; gap: 40px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 26px; }
+  .mark {
+    width: 34px; height: 34px; border-radius: 11px;
+    background: linear-gradient(150deg, var(--mint), #1c8f74);
+    box-shadow: 0 10px 30px -10px rgba(62, 224, 176, 0.8);
+    display: grid; place-items: center;
+  }
+  .mark i { width: 12px; height: 12px; border-radius: 50%; background: #06120f; }
+  .brand b { font-size: 19px; letter-spacing: -0.01em; }
+  .brand span { font-size: 12px; color: var(--muted); display: block; letter-spacing: 0.16em; text-transform: uppercase; margin-top: 2px; }
+  h1 {
+    font-size: 58px; line-height: 1.02; letter-spacing: -0.035em;
+    margin: 0 0 20px; font-weight: 700;
+  }
+  h1 em { font-style: normal; color: var(--mint); }
+  p.lead { font-size: 20px; line-height: 1.45; color: #c2cfdf; margin: 0 0 30px; max-width: 34ch; }
+  .row { display: flex; align-items: baseline; gap: 26px; flex-wrap: wrap; }
+  .stat { font-size: 13px; color: var(--muted); }
+  .stat b { display: block; font-size: 22px; color: var(--ink); font-weight: 650; margin-bottom: 3px; }
+  .panel {
+    border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 22px;
+    background: rgba(255, 255, 255, 0.035); padding: 24px 24px 18px;
+    box-shadow: 0 30px 80px -40px #000;
+  }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+  .panel-head b { font-size: 13px; color: var(--ink); }
+  .big { font-size: 44px; font-weight: 700; letter-spacing: -0.02em; }
+  .big small { font-size: 14px; color: var(--muted); font-weight: 500; margin-left: 6px; }
+  .chip { font-size: 11px; padding: 3px 9px; border-radius: 999px; border: 1px solid rgba(62, 224, 176, 0.45); color: var(--mint); }
+  svg { display: block; width: 100%; height: auto; }
+  .panel-foot { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  .pips { display: inline-flex; gap: 4px; }
+  .pips i { width: 12px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.16); }
+  .pips i.on { background: var(--mint); }
+</style>
+</head>
+<body>
+  <div>
+    <div class="brand">
+      <div class="mark"><i></i></div>
+      <div><b>SokeriQuest</b><span>glucose simulation</span></div>
+    </div>
+    <h1>One day.<br />Two curves.<br /><em>Keep them in range.</em></h1>
+    <p class="lead">A browser simulation of type 1 diabetes: insulin timing, fast and slow carbs, stress, illness, exercise and alcohol.</p>
+    <div class="row">
+      <div class="stat"><b>11</b>scenarios</div>
+      <div class="stat"><b>1,440</b>minutes each</div>
+      <div class="stat"><b>&lt; 6 min</b>to play a day</div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="panel-head"><span>Night Out · 22:00</span><span class="chip">in range</span></div>
+    <div class="big">118<small>mg/dL</small></div>
+    <svg viewBox="0 0 520 210" role="img" aria-label="A glucose line staying inside the target band with a dashed forecast">
+      <rect x="6" y="52" width="508" height="108" fill="rgba(62,224,176,0.07)"></rect>
+      <line x1="6" y1="52" x2="514" y2="52" stroke="rgba(255,255,255,0.16)" stroke-dasharray="3 5"></line>
+      <line x1="6" y1="160" x2="514" y2="160" stroke="rgba(255,255,255,0.16)" stroke-dasharray="3 5"></line>
+      <path d="M6,120 C60,104 92,150 132,132 C176,112 208,74 250,60 C290,48 318,96 352,110 C392,126 420,120 448,118"
+            fill="none" stroke="#3ee0b0" stroke-width="4" stroke-linecap="round"></path>
+      <path d="M448,118 C474,116 494,122 514,130" fill="none" stroke="#ffb454" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"></path>
+      <circle cx="448" cy="118" r="7" fill="#3ee0b0" stroke="#06101a" stroke-width="3"></circle>
+    </svg>
+    <div class="panel-foot">
+      <span class="pips"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>
+      <span>measured difficulty · no account · free</span>
+    </div>
+  </div>
+</body>
+</html>

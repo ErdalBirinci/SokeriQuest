@@ -10,7 +10,8 @@ import {
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
-import { saveDay } from './history.js';
+import { saveDay, loadDays } from './history.js';
+import { saveDayProgress, loadDayProgress, clearDayProgress } from './resume.js';
 import { drawAgp } from './agp.js';
 import { pickQuestions } from './quiz.js';
 import { describeAction, alternativesFor, replayAlternative } from './counterfactual.js';
@@ -99,6 +100,14 @@ export class UI {
     this.game.on('event', (ev) => this.showEvent(ev));
     this.game.on('end', (res) => this.showEnd(res));
     this.render();
+    this.renderProgress();
+    this.offerResume();
+
+    // a day in progress is kept on the way out
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) saveDayProgress(this.game);
+    });
+    window.addEventListener('pagehide', () => saveDayProgress(this.game));
 
     // a challenge link carries a time-in-range target with it
     const target = Number(new URLSearchParams(location.search).get('target')) || 0;
@@ -154,9 +163,15 @@ export class UI {
 
   buildScenarioCards() {
     const grid = $('scenGrid');
-    grid.innerHTML = SCENARIOS.map((s) => `
+    const played = new Set(loadDays().map((d) => d.s));
+    grid.innerHTML = SCENARIOS.map((s, i) => `
       <button class="scen-card" data-scen="${s.id}">
-        <div class="sc-top"><span class="sc-ico">${s.icon}</span><span class="sc-tag">${s.tag}</span></div>
+        <div class="sc-top">
+          <span class="sc-ico">${s.icon}</span>
+          <span class="sc-tag">${s.tag}</span>
+          ${i === 0 ? '<span class="sc-here">Start here</span>' : ''}
+          ${played.has(s.id) ? '<span class="sc-done" title="You have played this day">✓</span>' : ''}
+        </div>
         <h3>${s.title}</h3>
         <p>${s.blurb}</p>
         <div class="sc-meta">
@@ -191,6 +206,40 @@ export class UI {
         if (act === 'basal') this.openBasal();
         if (act === 'info') this.openInfo();
       });
+    });
+
+    // a day picked up from the browser
+    $('resumeGo').addEventListener('click', () => {
+      const saved = this.saved || loadDayProgress();
+      if (!saved || !this.game.restore(saved)) { this.offerResume(); return; }
+      this.saved = null;
+      $('resume').hidden = true;
+      close('overlaySelect');
+      this.game.status = 'running';
+      $('btnPause').textContent = '❙❙';
+      this.acc = 0;
+      this.lastRenderKey = '';
+      this.lastSpoken = -99;
+      this.lastSaveAt = 0;
+      this.chart.ghost = null;
+      this.render();
+      this.showToast('Day restored — welcome back', false);
+    });
+    $('resumeDrop').addEventListener('click', () => {
+      clearDayProgress();
+      this.saved = null;
+      $('resume').hidden = true;
+    });
+
+    // the one-step undo, which only exists while the toast is up
+    $('toastUndo').addEventListener('click', () => {
+      if (this.game.undo()) {
+        this.showToast('Undone', false);
+        this.lastRenderKey = '';
+        saveDayProgress(this.game);
+      } else {
+        $('toast').hidden = true;
+      }
     });
 
     // the same day played carefully, live, so the player can see the target
@@ -282,6 +331,9 @@ export class UI {
       if (this.bolusUnits <= 0) return;
       this.game.bolus(this.bolusUnits, this.bolusType);
       this.closeMenu();
+      this.flash('ins');
+      this.showToast(`Bolus ${this.bolusUnits} U`, true);
+      saveDayProgress(this.game);
     });
 
     // food
@@ -303,10 +355,13 @@ export class UI {
     $('foodConfirm').addEventListener('click', () => {
       const items = Object.entries(this.picked).map(([food, n]) => ({ food, n }));
       if (!items.length) return;
-      this.game.eat(items);
+      const carbs = this.game.eat(items);
       this.picked = {};
       this.buildFoodGrid();
       this.closeMenu();
+      this.flash('carb');
+      this.showToast(`Meal · ${Math.round(carbs || 0)} g carbs`, true);
+      saveDayProgress(this.game);
     });
 
     // basal
@@ -334,6 +389,9 @@ export class UI {
         this.game.basalInjection(this.glargineUnits);
       }
       this.closeMenu();
+      this.flash('ins');
+      this.showToast(this.game.scenario.basalMode === 'pump' ? `Temporary basal ${this.tempPercent}%` : `Long-acting ${this.glargineUnits} U`, true);
+      saveDayProgress(this.game);
     });
 
     // guide
@@ -442,7 +500,11 @@ export class UI {
   /* ==================== flow ==================== */
 
   showSelect() {
+    saveDayProgress(this.game);
     this.game.reset();
+    this.renderProgress();
+    this.buildScenarioCards();
+    this.offerResume();
     if (location.search) history.replaceState(null, '', location.pathname);
     close('overlayEnd');
     close('overlayEvent');
@@ -465,6 +527,10 @@ export class UI {
     this.chart.decisionForecast = null;
     this.micro = { asked: 0, shown: 0, seen: new Set(), q: null, timer: null, resume: false };
     $('micro').hidden = true;
+    clearDayProgress();
+    this.saved = null;
+    $('resume').hidden = true;
+    this.lastSaveAt = 0;
     $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`;
     $('introTitle').textContent = sc.title;
     $('introText').textContent = sc.intro;
@@ -544,6 +610,8 @@ export class UI {
         close('overlayEvent');
         this.game.applyOption(opt, ev);
         this.acc = 0;
+        this.flash(opt.eat ? 'carb' : 'ins');
+        saveDayProgress(this.game);
         this.maybeMicro(ev);
       });
       opts.appendChild(b);
@@ -741,6 +809,7 @@ export class UI {
     $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}${n.why ? ' why' : ''}">${n.text}</li>`).join('');
 
     this.lastEnd = res;
+    clearDayProgress();
     this.renderMetrics(res);
     this.renderTarget(res);
     this.renderMoments(res);
@@ -947,6 +1016,7 @@ export class UI {
       .map((o, i) => `<button class="micro-opt" data-micro="${i}"><b>${i + 1}</b><span>${o}</span></button>`)
       .join('');
     $('microWhy').hidden = true;
+    $('toast').hidden = true;
     $('micro').hidden = false;
     const first = $('microOpts').querySelector('button');
     if (first) first.focus({ preventScroll: true });
@@ -1021,6 +1091,61 @@ export class UI {
         <span class="em-what">Closest decision: ${what}</span>
       </li>`;
     }).join('');
+  }
+
+  /* ==================== polish ==================== */
+
+  /** A short physical answer to a dose: a ring on the chart, a tick in the hand. */
+  flash(kind) {
+    const host = $('chartHost');
+    if (host) {
+      const cls = kind === 'carb' ? 'pulse-carb' : 'pulse-ins';
+      host.classList.remove('pulse-carb', 'pulse-ins');
+      void host.offsetWidth;
+      host.classList.add(cls);
+      clearTimeout(this.flashTimer);
+      this.flashTimer = setTimeout(() => host.classList.remove(cls), 650);
+    }
+    try { navigator.vibrate?.(12); } catch { /* no haptics on this device */ }
+  }
+
+  showToast(text, undoable) {
+    const el = $('toast');
+    $('toastText').textContent = text;
+    $('toastUndo').hidden = !undoable;
+    el.hidden = false;
+    clearTimeout(this.toastTimer);
+    this.toastTimer = setTimeout(() => { el.hidden = true; }, undoable ? 6500 : 3200);
+  }
+
+  /** The last seven days, as a strip of bars, on the screen where a day is chosen. */
+  renderProgress() {
+    const el = $('selectProgress');
+    if (!el) return;
+    const days = loadDays().slice(-7);
+    if (!days.length) { el.hidden = true; return; }
+    const tirs = days.map((d) => {
+      const n = d.g.length || 1;
+      return Math.round((d.g.filter((g) => g >= 70 && g <= 180).length / n) * 100);
+    });
+    const avg = Math.round(tirs.reduce((a, b) => a + b, 0) / tirs.length);
+    el.hidden = false;
+    el.innerHTML = `
+      <span class="progress-label">Your last ${tirs.length} day${tirs.length > 1 ? 's' : ''} · <b>${avg}%</b> in range</span>
+      <span class="progress-bars" aria-hidden="true">${tirs.map((t) => `<i style="height:${Math.max(8, Math.min(100, t))}%" title="${t}% in range"></i>`).join('')}</span>`;
+  }
+
+  /** A half-played day, offered rather than silently discarded. */
+  offerResume() {
+    const box = $('resume');
+    if (!box) return;
+    const saved = loadDayProgress();
+    const sc = saved ? SCENARIOS.find((s) => s.id === saved.id) : null;
+    if (!saved || !sc || this.game.state) { box.hidden = true; return; }
+    this.saved = saved;
+    const pct = Math.round((saved.t / sc.duration) * 100);
+    $('resumeText').textContent = `A day is already in progress: ${sc.title}, paused at ${fmt(sc.startMin + saved.t)} — ${pct}% of the way through.`;
+    box.hidden = false;
   }
 
   /* ==================== frame ==================== */
@@ -1173,6 +1298,12 @@ export class UI {
         <span>Average <b>${avg}</b> mg/dL</span><span class="foot-sep"></span>
         <span>Active insulin <b>${iobV.toFixed(1)} U</b></span><span class="foot-sep"></span>
         <span>Absorption <b>${(actCarb * 60).toFixed(1)} g/h</b></span>`;
+    }
+
+    // the day is kept every half hour of its own time, not of the player's
+    if (st.t - (this.lastSaveAt ?? 0) >= 30) {
+      this.lastSaveAt = st.t;
+      saveDayProgress(game);
     }
 
     // A polite summary every five simulated minutes: enough to follow the day
