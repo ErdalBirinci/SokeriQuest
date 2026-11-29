@@ -14,7 +14,7 @@ const COLORS = {
   violet: '#9b8cff',
   red: '#ff5f6d',
   grid: 'rgba(255,255,255,0.055)',
-  axis: '#5d6e86',
+  axis: '#8496ad',
   ink: '#e9eff8',
 };
 
@@ -37,22 +37,59 @@ export class GlucoseChart {
   }
 
   _bind() {
-    const move = (ev) => {
-      if (!this.lastState) return;
-      const rect = this.svg.getBoundingClientRect();
+    const at = (ev) => {
+      if (!this.lastState) return null;
       const g = this.geom;
-      if (!g) return;
+      if (!g) return null;
+      const rect = this.svg.getBoundingClientRect();
       const x = ev.clientX - rect.left;
       const t = Math.round(((x - g.left) / g.plotW) * this.scenario.duration);
-      this.hoverT = Math.max(0, Math.min(this.state.now, t));
-      this._drawTip(x);
+      return { x, t: Math.max(0, Math.min(this.state.now, t)) };
+    };
+    const show = (ev) => {
+      const p = at(ev);
+      if (!p) return;
+      this.hoverT = p.t;
+      this._drawTip(p.x);
       this.render();
     };
-    this.svg.addEventListener('mousemove', move);
-    this.svg.addEventListener('mouseleave', () => {
+    const hide = () => {
+      this.dragging = false;
       this.hoverT = null;
       this.tip.hidden = true;
       this.render();
+    };
+
+    // One path for mouse, pen and finger. A phone has no mousemove, and scrubbing
+    // the line is how you read a day you were not watching.
+    this.svg.addEventListener('pointerdown', (ev) => {
+      this.dragging = true;
+      this.svg.setPointerCapture?.(ev.pointerId);
+      show(ev);
+    });
+    this.svg.addEventListener('pointermove', (ev) => {
+      if (ev.pointerType === 'touch' && !this.dragging) return;
+      show(ev);
+    });
+    this.svg.addEventListener('pointerup', () => { this.dragging = false; });
+    this.svg.addEventListener('pointercancel', hide);
+    this.svg.addEventListener('pointerleave', () => { if (!this.dragging) hide(); });
+    this.svg.addEventListener('blur', hide);
+
+    // The same reading without a pointer: focus the chart, then step through time.
+    this.svg.addEventListener('keydown', (ev) => {
+      if (!this.lastState) return;
+      const step = ev.shiftKey ? 30 : 5;
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+        ev.preventDefault();
+        const base = this.hoverT ?? this.state.now;
+        this.hoverT = Math.max(0, Math.min(this.state.now, base + (ev.key === 'ArrowRight' ? step : -step)));
+        this.tip.hidden = false;
+        this._drawTip(null);
+        this.render();
+      } else if (ev.key === 'Escape') {
+        hide();
+      }
     });
 
     this._onResize = () => this.render();
@@ -234,8 +271,22 @@ export class GlucoseChart {
 
     this.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     this.svg.innerHTML = parts.join('');
+    this.svg.setAttribute('aria-label', this.summary());
 
     if (this.hoverT != null) this._drawTip(null);
+  }
+
+  /** The line as one sentence, for anyone who cannot see it. */
+  summary() {
+    const st = this.lastState;
+    if (!st) return 'Glucose chart';
+    const s = st.series;
+    const back = s[Math.max(0, s.length - 16)];
+    const rate = (st.g - back.g) / Math.max(1, st.t - back.t);
+    const trend = rate < -0.6 ? 'falling quickly' : rate < -0.15 ? 'falling'
+      : rate > 0.6 ? 'rising quickly' : rate > 0.15 ? 'rising' : 'steady';
+    const zone = st.g < 70 ? 'below the target range' : st.g > 180 ? 'above the target range' : 'in range';
+    return `Glucose chart at ${fmt(this.scenario.startMin + st.t)}: ${Math.round(st.g)} mg/dL, ${trend}, ${zone}. Target range 70 to 180. Arrow keys read the line.`;
   }
 
   _drawTip(clientX) {
@@ -374,12 +425,12 @@ export function drawDayChart(svg, series, duration, startMin, ghost = null) {
     if (next === 'high') parts.push(`<rect x="${(X(p.t) - 2.6).toFixed(1)}" y="${(Y(p.g) - 2.6).toFixed(1)}" width="5.2" height="5.2" fill="none" stroke="#ffb454" stroke-width="1.2"/>`);
     band = next;
   }
-  parts.push(`<text x="${left - 6}" y="${Y(180) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">180</text>`);
-  parts.push(`<text x="${left - 6}" y="${Y(70) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#5d6e86">70</text>`);
+  parts.push(`<text x="${left - 6}" y="${Y(180) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#8496ad">180</text>`);
+  parts.push(`<text x="${left - 6}" y="${Y(70) + 3}" text-anchor="end" font-family="ui-monospace,monospace" font-size="8.5" fill="#8496ad">70</text>`);
   for (let i = 0; i <= 4; i++) {
     const t = (duration / 4) * i;
     const anchor = i === 0 ? 'start' : i === 4 ? 'end' : 'middle';
-    parts.push(`<text x="${X(t)}" y="${h - 2}" text-anchor="${anchor}" font-family="ui-monospace,monospace" font-size="9" fill="#5d6e86">${fmt(startMin + t)}</text>`);
+    parts.push(`<text x="${X(t)}" y="${h - 2}" text-anchor="${anchor}" font-family="ui-monospace,monospace" font-size="9" fill="#8496ad">${fmt(startMin + t)}</text>`);
   }
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
   svg.innerHTML = parts.join('');
