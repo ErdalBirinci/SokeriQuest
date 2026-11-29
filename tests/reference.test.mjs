@@ -26,6 +26,23 @@ for (const scenario of SCENARIOS) {
   });
 }
 
+test('both ways of catching a low are used by at least one scenario', () => {
+  // the reference player has two reasons to eat: already low, or 110 and falling
+  // steeply. The second one was added for a single steep night; if it stops
+  // firing it is dead code that looks like care, so the test says so
+  const totals = SCENARIOS.reduce((acc, scenario) => {
+    const r = playReferenceDay(scenario);
+    acc.low += r.rescues.low;
+    acc.fastFall += r.rescues.fastFall;
+    return acc;
+  }, { low: 0, fastFall: 0 });
+  assert.ok(totals.low > 0, 'the low rescue never fires in any scenario');
+  assert.ok(
+    totals.fastFall > 0,
+    'the fast-fall rescue never fires: remove it or make it reachable',
+  );
+});
+
 test('a difficulty number is earned, not chosen', () => {
   for (const scenario of SCENARIOS) {
     const level = levelFor(scenario.refTir);
