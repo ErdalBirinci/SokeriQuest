@@ -124,3 +124,18 @@ test('a meal choice can be replayed with another option', () => {
   const moved = played.series.some((p, i) => Math.abs(p.g - changed.series[i].g) > 0.01);
   assert.ok(moved, 'a different meal must move the glucose line');
 });
+
+test('a clean day never asks the same question twice', () => {
+  const qs = pickQuestions({}, 3);
+  assert.ok(qs.length >= 2, 'a clean day still gets the "what worked" questions');
+  assert.equal(new Set(qs.map((q) => q.q)).size, qs.length, qs.map((q) => q.q).join(' | '));
+  assert.ok(qs.every((q) => q.topic === 'wellDone'));
+});
+
+test('the closing sample of a day does not land in the first bin', () => {
+  const g = Array.from({ length: 1441 }, () => 100);
+  g[1440] = 300;
+  const buckets = agpBuckets([{ t: 0, g }]);
+  assert.equal(buckets[0].p90, 100, 'minute 1440 is 24:00, not a second 00:00');
+  assert.equal(buckets[47].p90, 100);
+});

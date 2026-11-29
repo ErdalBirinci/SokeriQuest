@@ -86,12 +86,18 @@ export function pickQuestions(flags = {}, limit = 3) {
   if (flags.lows) topics.push('lows');
   if (flags.highs) topics.push('highs');
   if (!topics.length) topics.push('wellDone');
-  if (topics.length < 2) topics.push('wellDone');
+  // a single topic is topped up with the "what worked" pair, but never with
+  // itself: pushing wellDone twice asked the same question three times on a
+  // clean day
+  if (topics.length < 2 && topics[0] !== 'wellDone') topics.push('wellDone');
 
   const picked = [];
+  const seen = new Set();
   for (const topic of topics) {
     for (const item of BANK[topic] || []) {
       if (picked.length >= limit) break;
+      if (seen.has(item.q)) continue;
+      seen.add(item.q);
       picked.push({ ...item, topic });
     }
   }

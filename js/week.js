@@ -78,9 +78,16 @@ export function currentWeekDay(state = loadWeek()) {
 export function recordWeekDay(result, state = loadWeek()) {
   if (!state) return null;
   const id = result.scenario.id;
-  const results = [...state.results, { id, tir: result.tir }].slice(0, WEEK_DAYS.length);
+  // A retry replays the same week day; it replaces that day's result instead of
+  // appending a second copy, which used to count the day twice, skip the day
+  // after it and skew the average.
+  const number = Number(result.scenario.weekDay) || state.i + 1;
+  const index = Math.min(Math.max(0, number - 1), WEEK_DAYS.length - 1);
+  const results = state.results.slice(0, index + 1);
+  results[index] = { id, tir: result.tir };
   const carry = CARRY[id]?.effect || null;
-  return save({ i: state.i + 1, carry, results });
+  const next = Math.max(state.i, index + 1);
+  return save({ i: Math.min(next, WEEK_DAYS.length), carry, results });
 }
 
 /** How many results are in, for the card. */

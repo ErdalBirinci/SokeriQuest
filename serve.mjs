@@ -20,11 +20,20 @@ const MIME = {
 };
 
 const server = http.createServer((req, res) => {
-  const url = decodeURIComponent((req.url || '/').split('?')[0]);
+  // a half-encoded path throws in decodeURIComponent; the server must answer,
+  // not crash on a request it cannot read
+  let url;
+  try {
+    url = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' }).end('Bad request');
+    return;
+  }
   const rel = url === '/' ? 'index.html' : url.replace(/^\/+/, '');
   const file = path.join(ROOT, rel);
 
-  if (!file.startsWith(ROOT)) {
+  // the separator matters: a sibling folder whose name starts with ROOT's is not inside it
+  if (file !== ROOT && !file.startsWith(ROOT + path.sep)) {
     res.writeHead(403).end('Forbidden');
     return;
   }

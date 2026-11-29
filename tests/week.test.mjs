@@ -61,3 +61,17 @@ test('the week ends after the fifth day and reports its average', () => {
   assert.equal(p.done, true);
   assert.equal(p.avg, 80);
 });
+
+test('replaying a week day replaces its result instead of skipping the next one', () => {
+  clearWeek();
+  startWeek();
+  let state = recordWeekDay({ scenario: { id: 'firstDay', weekDay: 1 }, tir: 80 });
+  assert.equal(state.i, 1);
+
+  // the same day, played again from its own debrief
+  state = recordWeekDay({ scenario: { id: 'firstDay', weekDay: 1 }, tir: 60 });
+  assert.equal(state.i, 1, 'a retry must not advance the week');
+  assert.deepEqual(state.results, [{ id: 'firstDay', tir: 60 }], 'the second result replaces the first');
+  assert.equal(currentWeekDay(state).id, 'workdayStress', 'day two is still day two');
+  assert.equal(weekProgress(state).avg, 60);
+});

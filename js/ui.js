@@ -100,6 +100,8 @@ export class UI {
     this.menuResume = false;
     this.ghost = null;
     this.micro = { asked: 0, shown: 0, seen: new Set(), q: null, timer: null, resume: false };
+    // how the day on screen was handed out, so "Play again" can rebuild it
+    this.daySpec = null;
   }
 
   init() {
@@ -276,9 +278,7 @@ export class UI {
   openWeekDay() {
     const day = currentWeekDay();
     if (!day) return;
-    this.weekDay = day;
-    this.weekDayPending = true;
-    this.openIntro(day.id);
+    this.openIntro(day.id, null, day);
   }
 
   /* ==================== text mode and tones ==================== */
@@ -625,14 +625,14 @@ export class UI {
       });
     });
     $('basalConfirm').addEventListener('click', () => {
-      if (this.game.scenario.basalMode === 'pump') {
-        this.game.tempBasal(this.tempPercent, this.tempDur);
-      } else if (this.glargineUnits > 0) {
-        this.game.basalInjection(this.glargineUnits);
-      }
+      const pump = this.game.scenario.basalMode === 'pump';
+      // an empty long-acting dose is not an action: do not claim it was given
+      if (!pump && this.glargineUnits <= 0) return;
+      if (pump) this.game.tempBasal(this.tempPercent, this.tempDur);
+      else this.game.basalInjection(this.glargineUnits);
       this.closeMenu();
       this.flash('ins');
-      this.showToast(this.game.scenario.basalMode === 'pump' ? `Temporary basal ${this.tempPercent}%` : `Long-acting ${this.glargineUnits} U`, true);
+      this.showToast(pump ? `Temporary basal ${this.tempPercent}%` : `Long-acting ${this.glargineUnits} U`, true);
       saveDayProgress(this.game);
     });
 
@@ -676,7 +676,13 @@ export class UI {
     // end
     $('endRetry').addEventListener('click', () => {
       close('overlayEnd');
-      if (this.game.scenario) this.openIntro(this.game.scenario.id);
+      // replay the day as it was handed out: today's condition and, in the week,
+      // yesterday's effect — not the plain scenario behind them
+      const spec = this.daySpec && this.game.scenario && this.daySpec.scenId === this.game.scenario.id
+        ? this.daySpec
+        : null;
+      if (spec) this.openIntro(spec.scenId, spec.variant, spec.weekCtx);
+      else if (this.game.scenario) this.openIntro(this.game.scenario.id);
       else this.showSelect();
     });
     $('endSelect').addEventListener('click', () => {
@@ -758,21 +764,27 @@ export class UI {
     this.render();
   }
 
-  openIntro(scenId, variant = null) {
+  /**
+   * `weekCtx` is the week card this day belongs to, when it is one: it carries
+   * yesterday's effect and the day number. It is kept in `daySpec` so "Play
+   * again" rebuilds the same day instead of the plain scenario behind it.
+   */
+  openIntro(scenId, variant = null, weekCtx = null) {
     const base = SCENARIOS.find((s) => s.id === scenId);
     if (!base) return;
     // the daily challenge is the same day with one condition added
     let sc = variant ? withTweak(base, variant) : base;
     // a week day starts with what yesterday left behind
-    if (this.weekDay && this.weekDayPending && this.weekDay.id === base.id) {
+    if (weekCtx) {
       sc = {
         ...sc,
-        startEffects: [...(sc.startEffects || []), ...(this.weekDay.carry ? [this.weekDay.carry] : [])],
-        weekDay: this.weekDay.dayNumber,
-        weekWhy: this.weekDay.why || '',
+        startEffects: [...(sc.startEffects || []), ...(weekCtx.carry ? [weekCtx.carry] : [])],
+        weekDay: weekCtx.dayNumber,
+        weekWhy: weekCtx.why || '',
       };
     }
-    this.weekDayPending = false;
+    this.daySpec = { scenId, variant, weekCtx };
+    this.weekDay = weekCtx;
     this.game.start(sc);
     // a new day starts with no ghost and no questions owed
     this.ghost = null;
@@ -782,12 +794,24 @@ export class UI {
     document.querySelector('.lg-ghost').hidden = true;
     this.chart.ghost = null;
     this.chart.decisionForecast = null;
+    // fingerstick checks belong to the day that is starting, not the last one
+    if (this.blind) {
+      this.blindChecks = checkTimes(sc.duration);
+      this.lastBlindCheck = null;
+      this.chart.setBlind(true, this.blindChecks);
+    }
     this.micro = { asked: 0, shown: 0, seen: new Set(), q: null, timer: null, resume: false };
     $('micro').hidden = true;
     clearDayProgress();
     this.saved = null;
     $('resume').hidden = true;
     this.lastSaveAt = 0;
+    // the board is redrawn from scratch: the last day's caches are not this day's
+    this.lastRenderKey = '';
+    this.lastLogCount = -1;
+    this.lastChipKey = '';
+    this.lastDoseKey = '';
+    this.lastSpoken = -99;
     $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`
       + (sc.dailyLabel ? ` · Today's day: ${sc.dailyLabel}` : '');
     $('introTitle').textContent = sc.title;
@@ -1141,7 +1165,7 @@ export class UI {
         : 'Week complete — back to the days';
       weekBtn.onclick = () => {
         close('overlayEnd');
-        if (next) { this.weekDayPending = true; this.openIntro(next.id); }
+        if (next) this.openIntro(next.id, null, next);
         else { this.weekDay = null; clearWeek(); this.showSelect(); }
       };
     }
@@ -1686,7 +1710,7 @@ export class UI {
     // the frame loop calls this sixty times a second, but the day only moves
     // in whole minutes: one repaint per minute is enough
     const lastLog = game.logs[game.logs.length - 1];
-    const key = `${st.t}|${game.status}|${game.logs.length}|${lastLog ? lastLog.t + lastLog.text : ''}`;
+    const key = `${game.scenario.id}|${st.t}|${game.status}|${game.logs.length}|${lastLog ? lastLog.t + lastLog.text : ''}`;
     if (key === this.lastRenderKey) return;
     this.lastRenderKey = key;
 

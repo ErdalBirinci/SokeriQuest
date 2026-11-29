@@ -63,7 +63,9 @@ export class Game {
     this.profile = {
       ...scenario.profile,
       basalMode: scenario.basalMode,
-      carbGain: 4.0 * (70 / scenario.profile.weight),
+      // a scenario may carry its own carb gain (the uncertainty band scales it);
+      // otherwise it follows weight, as it always has
+      carbGain: scenario.profile.carbGain ?? 4.0 * (70 / scenario.profile.weight),
     };
     this.state = M.createState(this.profile);
 
@@ -289,19 +291,24 @@ export class Game {
 
   eat(items) {
     if (!this.state) return null;
+    // A meal with no recognisable carbohydrate is not a decision: it must not
+    // leave an undo point or a recorded action behind. Tea alone used to do it.
+    const list = (items || []).filter((it) => {
+      const food = it && FOOD_MAP[it.food];
+      return Boolean(food) && food.carbs * (it.n || 1) > 0;
+    });
+    if (!list.length) return null;
     this.pushUndo('Meal');
-    this.record({ k: 'eat', items: items.map((it) => [it.food, it.n || 1]) });
+    this.record({ k: 'eat', items: list.map((it) => [it.food, it.n || 1]) });
     let carbs = 0;
     const names = [];
-    for (const it of items) {
+    for (const it of list) {
       const food = FOOD_MAP[it.food];
-      if (!food) continue;
       M.addMeal(this.state, food, it.n || 1);
       carbs += food.carbs * (it.n || 1);
       names.push(food.name);
     }
-    if (carbs <= 0 && names.length === 0) return null;
-    if (carbs > 0) this.mealsEaten += 1;
+    this.mealsEaten += 1;
     this.lastMealAt = this.state.t;
 
     const dtBolus = this.state.t - this.lastBolusAt;
