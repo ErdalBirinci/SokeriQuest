@@ -1,12 +1,15 @@
 /* ============================================================
    skills.js — the habits a player keeps getting wrong
    Seventeen days are a curriculum only if something remembers what
-   the last few days said. This keeps counts in this browser, never
-   on a server, and only ever reports a habit once it has enough
-   days behind it to mean something.
+   the last few days said. This keeps a rolling window of the last
+   ten days in this browser, never on a server, and drops a day once
+   it is old enough that the habit it tested has been answered since.
    ============================================================ */
 
 const KEY = 'sq:skills';
+
+/** How far back the ledger looks. Older days leave, so an old slip cannot vote forever. */
+export const SKILL_WINDOW = 10;
 
 export const SKILL_LABELS = {
   timing: 'bolus timing',
@@ -27,26 +30,52 @@ export function skillFlags(result) {
   };
 }
 
-const empty = () => ({ days: 0, counts: {} });
+const empty = () => ({ days: 0, counts: {}, log: [] });
+
+/** Totals read off the window, so the window is the only thing that decides them. */
+function summarize(log) {
+  const counts = {};
+  for (const flags of log) {
+    for (const id of Object.keys(SKILL_LABELS)) {
+      if (flags && flags[id]) counts[id] = (counts[id] || 0) + 1;
+    }
+  }
+  return { days: log.length, counts, log };
+}
+
+/**
+ * A ledger written before the window kept only totals. Its rate is the one thing
+ * worth keeping, so it is laid out inside the window, oldest first — those days
+ * are the first to age out.
+ */
+function fromTotals(raw) {
+  const total = Math.floor(Number(raw.days) || 0);
+  const days = Math.max(0, Math.min(total, SKILL_WINDOW));
+  const log = Array.from({ length: days }, () => ({}));
+  for (const id of Object.keys(SKILL_LABELS)) {
+    const count = Number(raw.counts[id]) || 0;
+    const kept = Math.max(0, Math.min(days, Math.round((count * days) / total)));
+    for (let i = 0; i < kept; i += 1) log[i][id] = true;
+  }
+  return log;
+}
 
 export function loadSkills(store = localStorage) {
   try {
     const raw = JSON.parse(store.getItem(KEY) || 'null');
-    if (!raw || typeof raw.days !== 'number' || typeof raw.counts !== 'object') return empty();
-    return { days: raw.days, counts: { ...raw.counts } };
+    if (!raw || typeof raw.counts !== 'object' || raw.counts === null) return empty();
+    const log = Array.isArray(raw.log) ? raw.log.slice(-SKILL_WINDOW) : fromTotals(raw);
+    return summarize(log);
   } catch {
     return empty();
   }
 }
 
-/** One more day, with the habits it tested counted against it. */
+/** One more day at the end of the window, with the habits it tested counted against it. */
 export function recordSkills(result, store = localStorage) {
-  const state = loadSkills(store);
-  const flags = skillFlags(result);
-  state.days += 1;
-  for (const [id, bad] of Object.entries(flags)) {
-    if (bad) state.counts[id] = (state.counts[id] || 0) + 1;
-  }
+  const log = loadSkills(store).log.slice();
+  log.push(skillFlags(result));
+  const state = summarize(log.slice(-SKILL_WINDOW));
   try {
     store.setItem(KEY, JSON.stringify(state));
   } catch {
@@ -56,8 +85,9 @@ export function recordSkills(result, store = localStorage) {
 }
 
 /**
- * The habit that slips most often, once there are at least three days and it
- * has actually slipped on two of them. Small samples produce confident nonsense.
+ * The habit that slips most often in the window, once it holds at least three
+ * days and the habit has actually slipped on two of them. Small samples produce
+ * confident nonsense, and days that fell out of the window no longer count.
  */
 export function weakestSkill(state, { minDays = 3, minSlips = 2 } = {}) {
   if (!state || state.days < minDays) return null;
@@ -85,7 +115,7 @@ export function drillFor(skillId) {
 
 /**
  * The day to put in front of the player next: the drill for the habit that
- * slips most, once the ledger is sure of it, and otherwise the caller's own
+ * slips most, once the window is sure of it, and otherwise the caller's own
  * pick. The reason travels with the id so the strip can say why it chose it.
  */
 export function nextDay(state, fallbackId = null) {

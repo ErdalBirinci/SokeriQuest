@@ -230,7 +230,7 @@ export class UI {
       next.innerHTML = drill
         ? `<span class="si-k">Next for you</span>
           <b>${drill.icon} ${drill.title}</b>
-          <small>${suggested.why.label} slipped on ${suggested.why.count} of ${suggested.why.days} days</small>`
+          <small>${suggested.why.label} slipped on ${suggested.why.count} of the last ${suggested.why.days} days</small>`
         : `<span class="si-k">Next for you</span>
           <b>${pick.icon} ${pick.title}</b>
           <small>last ${recent.length === 1 ? 'day' : `${recent.length} days`} ${avg}% · pitched at ${pick.refTir}%</small>`;
