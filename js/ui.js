@@ -86,6 +86,8 @@ export class UI {
     this.tempDur = 120;
     this.glargineUnits = 0;
     this.menuResume = false;
+    this.ghost = null;
+    this.micro = { asked: 0, shown: 0, seen: new Set(), q: null, timer: null, resume: false };
   }
 
   init() {
@@ -189,6 +191,34 @@ export class UI {
         if (act === 'basal') this.openBasal();
         if (act === 'info') this.openInfo();
       });
+    });
+
+    // the same day played carefully, live, so the player can see the target
+    $('btnGhost').addEventListener('click', () => {
+      const sc = this.game.scenario;
+      if (!sc) return;
+      const btn = $('btnGhost');
+      const on = btn.getAttribute('aria-pressed') === 'true';
+      if (on) {
+        this.ghost = null;
+      } else {
+        if (!this.ghost || this.ghostFor !== sc.id) {
+          const ref = playReferenceDay(sc);
+          this.ghost = ref && ref.series && ref.series.length ? ref.series : null;
+          this.ghostFor = sc.id;
+        }
+      }
+      btn.setAttribute('aria-pressed', String(!on));
+      btn.classList.toggle('active', !on);
+      document.querySelector('.lg-ghost').hidden = !this.ghost;
+      this.chart.ghost = this.ghost;
+      this.chart.render();
+    });
+
+    // quick check: one question, answered in the middle of the day
+    $('microOpts').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-micro]');
+      if (b) this.answerMicro(Number(b.dataset.micro));
     });
 
     // one toggle for both overlays: glucose alone, or glucose with carbs and insulin
@@ -380,6 +410,16 @@ export class UI {
         this.togglePause();
         return;
       }
+      // the quick check takes the keyboard while it is up
+      if (!$('micro').hidden) {
+        if (/^[1-9]$/.test(e.key)) {
+          const b = $('microOpts').querySelectorAll('button')[Number(e.key) - 1];
+          if (b) { e.preventDefault(); b.click(); }
+        } else if (e.key === 'Escape') {
+          this.closeMicro();
+        }
+        return;
+      }
       // a situation is a question: answer it with the number keys
       if ($('overlayEvent').classList.contains('open') && /^[1-9]$/.test(e.key)) {
         const btn = $('eventOptions').querySelectorAll('button')[Number(e.key) - 1];
@@ -415,6 +455,16 @@ export class UI {
     const sc = SCENARIOS.find((s) => s.id === scenId);
     if (!sc) return;
     this.game.start(sc);
+    // a new day starts with no ghost and no questions owed
+    this.ghost = null;
+    this.ghostFor = null;
+    $('btnGhost').setAttribute('aria-pressed', 'false');
+    $('btnGhost').classList.remove('active');
+    document.querySelector('.lg-ghost').hidden = true;
+    this.chart.ghost = null;
+    this.chart.decisionForecast = null;
+    this.micro = { asked: 0, shown: 0, seen: new Set(), q: null, timer: null, resume: false };
+    $('micro').hidden = true;
     $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`;
     $('introTitle').textContent = sc.title;
     $('introText').textContent = sc.intro;
@@ -494,6 +544,7 @@ export class UI {
         close('overlayEvent');
         this.game.applyOption(opt, ev);
         this.acc = 0;
+        this.maybeMicro(ev);
       });
       opts.appendChild(b);
     });
@@ -692,6 +743,7 @@ export class UI {
     this.lastEnd = res;
     this.renderMetrics(res);
     this.renderTarget(res);
+    this.renderMoments(res);
     this.renderDecisions(res);
     this.renderQuiz(res);
     this.renderTable(res);
@@ -847,6 +899,130 @@ export class UI {
     requestAnimationFrame(() => drawDayChart($('whatIfChart'), res.series, res.scenario.duration, res.scenario.startMin, result.series));
   }
 
+  /* ==================== the middle of the day ==================== */
+
+  /** What the player has done so far, in the shape the quiz bank understands. */
+  liveFlags() {
+    const s = this.game.state ? this.game.state.series : [];
+    let low = 0;
+    let vhigh = 0;
+    for (const p of s) {
+      if (p.g < 70) low += 1;
+      if (p.g > 250) vhigh += 1;
+    }
+    return {
+      stacking: this.game.stackEvents > 0,
+      lateBolus: this.game.mealsEaten > 0 && this.game.preBoluses === 0,
+      lows: low > 0,
+      highs: vhigh > 30,
+    };
+  }
+
+  /**
+   * One question every third decision, at most three a day.
+   *
+   * The debrief quiz asks what the day taught after it is over; this asks the same
+   * kind of question while the day is still happening, which is when the answer can
+   * still change it.
+   */
+  maybeMicro(ev) {
+    const game = this.game;
+    if (!game.state || game.status !== 'running') return;
+    if (ev && ev.kind === 'predict') return;
+    this.micro.asked += 1;
+    if (this.micro.asked % 3 !== 0 || this.micro.shown >= 3) return;
+    const fresh = pickQuestions(this.liveFlags(), 3).find((q) => !this.micro.seen.has(q.q));
+    if (!fresh) return;
+    this.showMicro(fresh);
+  }
+
+  showMicro(q) {
+    this.micro.q = q;
+    this.micro.shown += 1;
+    this.micro.seen.add(q.q);
+    this.micro.resume = this.game.status === 'running';
+    if (this.micro.resume) this.game.status = 'paused';
+    $('microQ').textContent = q.q;
+    $('microOpts').innerHTML = q.options
+      .map((o, i) => `<button class="micro-opt" data-micro="${i}"><b>${i + 1}</b><span>${o}</span></button>`)
+      .join('');
+    $('microWhy').hidden = true;
+    $('micro').hidden = false;
+    const first = $('microOpts').querySelector('button');
+    if (first) first.focus({ preventScroll: true });
+  }
+
+  answerMicro(i) {
+    const q = this.micro.q;
+    if (!q) return;
+    const right = q.right === i;
+    $('microOpts').querySelectorAll('button').forEach((b, bi) => {
+      b.disabled = true;
+      b.classList.toggle('right', bi === q.right);
+      b.classList.toggle('wrong', bi === i && !right);
+    });
+    const why = $('microWhy');
+    why.hidden = false;
+    why.textContent = (right ? 'Correct. ' : 'Not quite. ') + q.why;
+    this.game.log(right ? 'good' : 'warn', `Quick check (${q.topic}): ${right ? 'right' : 'missed'}`, '🧠');
+    clearTimeout(this.micro.timer);
+    this.micro.timer = setTimeout(() => this.closeMicro(), 2800);
+  }
+
+  closeMicro() {
+    clearTimeout(this.micro.timer);
+    $('micro').hidden = true;
+    if (this.micro.resume && this.game.status === 'paused') this.game.status = 'running';
+    this.micro.resume = false;
+    this.acc = 0;
+  }
+
+  /* ==================== debrief: the three moments ==================== */
+
+  renderMoments(res) {
+    const s = res.series || [];
+    if (s.length < 2) { $('endMoments').hidden = true; return; }
+    let lowP = s[0];
+    let highP = s[0];
+    for (const p of s) {
+      if (p.g < lowP.g) lowP = p;
+      if (p.g > highP.g) highP = p;
+    }
+    // the longest unbroken stretch outside 70–180, which is what the eye forgets
+    let run = null;
+    let worst = null;
+    for (const p of s) {
+      const out = p.g < 70 || p.g > 180;
+      if (out) { if (run) run.to = p.t; else run = { from: p.t, to: p.t }; }
+      else {
+        if (run && (!worst || run.to - run.from > worst.to - worst.from)) worst = run;
+        run = null;
+      }
+    }
+    if (run && (!worst || run.to - run.from > worst.to - worst.from)) worst = run;
+
+    const nearest = (t) => (res.actions || []).reduce((best, a) => (
+      !best || Math.abs(a.t - t) < Math.abs(best.t - t) ? a : best
+    ), null);
+
+    const items = [
+      { label: 'Lowest point', t: lowP.t, value: `${Math.round(lowP.g)} mg/dL`, kind: lowP.g < 70 ? 'bad' : 'good' },
+      { label: 'Highest point', t: highP.t, value: `${Math.round(highP.g)} mg/dL`, kind: highP.g > 180 ? 'warn' : 'good' },
+      worst ? { label: 'Longest stretch out of range', t: worst.from, value: `${worst.to - worst.from} min`, kind: 'warn' } : null,
+    ].filter(Boolean);
+
+    $('endMoments').hidden = false;
+    $('endMomentList').innerHTML = items.map((m) => {
+      const a = nearest(m.t);
+      const what = a ? describeAction(a, res.scenario) : 'nothing — the line moved on its own';
+      return `<li class="${m.kind}">
+        <span class="em-time">${fmt(res.scenario.startMin + m.t)}</span>
+        <span class="em-main">${m.label}: <b>${m.value}</b></span>
+        <span class="em-what">Closest decision: ${what}</span>
+      </li>`;
+    }).join('');
+  }
+
   /* ==================== frame ==================== */
 
   render() {
@@ -980,6 +1156,8 @@ export class UI {
       this.chart.setScenario(sc, game.profile);
       this.chart.lastState = st;
       this.chart.lastPrediction = game.prediction;
+      this.chart.decisionForecast = game.decisionForecast;
+      this.chart.ghost = this.ghost;
       this.chart.render();
 
       let inR = 0;

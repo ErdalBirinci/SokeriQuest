@@ -60,6 +60,13 @@
     </div>
   </div>
 
+  <div class="micro" id="micro" role="dialog" aria-labelledby="microQ" hidden>
+    <p class="micro-kicker">Quick check</p>
+    <p class="micro-q" id="microQ"></p>
+    <div class="micro-opts" id="microOpts"></div>
+    <p class="micro-why" id="microWhy" hidden></p>
+  </div>
+
   <div class="situation">
     <div class="situation-left">
       <span class="scen-name" id="scenName">Scenario</span>
@@ -76,8 +83,10 @@
           <span class="lg lg-pred"><i></i>Forecast (4 h)</span>
           <span class="lg lg-carb"><i></i>Carb absorption</span>
           <span class="lg lg-ins"><i></i>Insulin action</span>
+          <span class="lg lg-ghost" hidden><i></i>Careful play</span>
         </div>
         <div class="chart-tools">
+          <button id="btnGhost" class="tiny-btn" title="Show the same day played carefully" aria-pressed="false">Ghost</button>
           <button id="btnLayers" class="tiny-btn active" title="Toggle layers">Layers</button>
         </div>
       </div>
@@ -353,6 +362,10 @@
     <p class="end-ghost" id="endGhost" hidden></p>
     <p class="end-target" id="endTarget" hidden></p>
     <div class="end-metrics" id="endMetrics"></div>
+    <div class="end-section" id="endMoments" hidden>
+      <h3>The three moments that decided the day</h3>
+      <ul class="end-moments" id="endMomentList"></ul>
+    </div>
     <div class="end-notes">
       <h3>What this day taught</h3>
       <ul id="endNotes"></ul>
