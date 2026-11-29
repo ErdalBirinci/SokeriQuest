@@ -82,3 +82,15 @@ export function drillFor(skillId) {
     highs: 'restaurantNight',
   }[skillId] || null;
 }
+
+/**
+ * The day to put in front of the player next: the drill for the habit that
+ * slips most, once the ledger is sure of it, and otherwise the caller's own
+ * pick. The reason travels with the id so the strip can say why it chose it.
+ */
+export function nextDay(state, fallbackId = null) {
+  const weak = weakestSkill(state);
+  const id = weak ? drillFor(weak.id) : null;
+  if (!id) return fallbackId ? { id: fallbackId, why: null } : null;
+  return { id, why: { label: weak.label, count: weak.count, days: weak.days } };
+}
