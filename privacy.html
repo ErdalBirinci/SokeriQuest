@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>What SokeriQuest stores — SokeriQuest</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0b1220; color: #e8eef8; font: 16px/1.65 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 22px 80px; }
+  a { color: #7cc0ff; }
+  h1 { font-size: 1.7rem; margin: 0 0 6px; }
+  h2 { font-size: 1.05rem; margin: 30px 0 8px; }
+  p, li { color: #b9c6da; }
+  code { background: rgba(255,255,255,0.08); padding: 1px 5px; border-radius: 5px; font-size: 0.9em; }
+  table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid rgba(255,255,255,0.1); vertical-align: top; }
+  th { color: #e8eef8; font-weight: 600; }
+  .back { display: inline-block; margin-bottom: 22px; }
+  .box { border: 1px solid rgba(255,255,255,0.14); border-radius: 12px; padding: 14px 16px; margin: 18px 0; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="./index.html">← Back to SokeriQuest</a>
+  <h1>What this site stores</h1>
+  <p>SokeriQuest has no accounts, no analytics, no advertising and no server of its own. Everything you play stays in this browser, on this device.</p>
+
+  <h2>Local storage</h2>
+  <table>
+    <thead><tr><th>Key</th><th>What it holds</th></tr></thead>
+    <tbody>
+      <tr><td><code>sq:gate</code></td><td>That you have seen the safety notice.</td></tr>
+      <tr><td><code>sq:coach</code></td><td>That you have seen the first three coaching lines.</td></tr>
+      <tr><td><code>sq:day</code></td><td>The day in progress, so a reload can continue it.</td></tr>
+      <tr><td><code>sq:days</code></td><td>Up to fourteen finished days, as glucose readings only, for the profile chart in the debrief.</td></tr>
+      <tr><td><code>sq:week</code></td><td>Your place in the five-day week, once you start one.</td></tr>
+    </tbody>
+  </table>
+  <p>Nothing in that list leaves the device. There is no request that sends it anywhere.</p>
+
+  <h2>Imported glucose data</h2>
+  <p>If you compare a day with your own CGM export, the file is read in the page and drawn in the chart. It is never uploaded, never stored after you close the debrief, and never sent to anyone.</p>
+
+  <h2>Shared links</h2>
+  <p>A day you share is encoded in the link itself: the scenario and the decisions you made. Anyone with the link can replay that day. No name, no account and no device information is in it.</p>
+
+  <h2>Offline files</h2>
+  <p>The service worker caches the site's own files so it works offline. It caches nothing else.</p>
+
+  <h2>Removing it</h2>
+  <p>Clearing site data for this origin removes every key above and the cached files. Nothing else needs to be deleted, because nothing else exists.</p>
+
+  <div class="box">
+    <p><b>This is not medical advice.</b> The numbers come from a teaching model. For any dose decision, follow the plan from your diabetes team.</p>
+  </div>
+</main>
+</body>
+</html>

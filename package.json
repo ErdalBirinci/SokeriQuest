@@ -12,7 +12,9 @@
     "e2e": "playwright test",
     "new:scenario": "node tools/new-scenario.mjs",
     "measure": "node tools/measure.mjs",
-    "og": "node tools/og.mjs"
+    "og": "node tools/og.mjs",
+    "daily": "node tools/daily.mjs",
+    "worksheet": "node tools/worksheet.mjs"
   },
   "license": "MIT",
   "devDependencies": {

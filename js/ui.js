@@ -2,10 +2,15 @@
    ui.js — DOM, modals, chart wiring
    ============================================================ */
 
-import { FOODS, FOOD_CATEGORIES, SCENARIOS, INFO } from './data.js';
+import { FOODS, FOOD_CATEGORIES, SCENARIOS, SCENARIO_MAP, INFO } from './data.js';
+import { dailyFor, dailyKey, withTweak } from './daily.js';
+import {
+  loadWeek, startWeek, clearWeek, currentWeekDay, recordWeekDay, weekProgress,
+} from './week.js';
+import { parseCgm, cgmSummary } from './cgm.js';
 import {
   INSULINS, iob, cob, insulinActivity, carbRate, fractionUsed,
-  glucoseState, trendInfo, glucoseRate, mealPeakMinutes,
+  glucoseState, trendInfo, glucoseRate, mealPeakMinutes, explainWindow,
 } from './model.js';
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { playReferenceDay } from './reference.js';
@@ -101,7 +106,11 @@ export class UI {
     this.game.on('end', (res) => this.showEnd(res));
     this.render();
     this.renderProgress();
+    this.renderDaily();
+    this.renderNext();
+    this.renderWeek();
     this.offerResume();
+    this.maybeGate();
 
     // a day in progress is kept on the way out
     document.addEventListener('visibilitychange', () => {
@@ -120,7 +129,7 @@ export class UI {
       const res = replayDay(shared.scenario, shared.actions);
       if (res) {
         close('overlaySelect');
-        this.showEnd({ ...res, shared: true, target: shared.target || target });
+        this.showEnd({ ...res, shared: true, target: shared.target || target, rival: shared.rival || 0 });
       }
       return;
     }
@@ -159,31 +168,224 @@ export class UI {
     note.append(a);
   }
 
-  /* ==================== setup ==================== */
+  /* ==================== today, and what to play next ==================== */
 
+  /*
+   * The daily challenge is the same day for everyone without a server: a pool
+   * of vetted variations, picked by counting calendar days. The pool is
+   * generated and checked by `npm run daily`, so a daily day is never a day
+   * nobody measured.
+   */
+  renderDaily() {
+    const el = $('dailyCard');
+    if (!el) return;
+    const entry = dailyFor(new Date());
+    const sc = SCENARIO_MAP[entry.id];
+    if (!sc) { el.hidden = true; return; }
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="dc-copy">
+        <span class="dc-kicker">Today's day · ${dailyKey()}</span>
+        <h2>${sc.icon} ${sc.title}</h2>
+        <p>${entry.label} · a careful player finishes at ${entry.tir}% in range · ${sc.duration / 60} h</p>
+      </div>
+      <button class="btn primary btn-sm" id="dailyGo" type="button">Play today</button>`;
+    $('dailyGo').addEventListener('click', () => { this.weekDay = null; this.openIntro(sc.id, entry); });
+  }
+
+  /* One suggestion from the days actually saved: the level that fits the last
+     three results, preferring a day this browser has not played yet. */
+  renderNext() {
+    const el = $('nextCard');
+    if (!el) return;
+    const days = loadDays();
+    if (!days.length) { el.hidden = true; return; }
+    const tirOf = (d) => Math.round((d.g.filter((g) => g >= 70 && g <= 180).length / d.g.length) * 100);
+    const recent = days.slice(-3);
+    const avg = Math.round(recent.reduce((a, d) => a + tirOf(d), 0) / recent.length);
+    const wantLevel = avg < 60 ? 2 : avg < 80 ? 3 : 4;
+    const played = new Set(days.map((d) => d.s));
+    const pool = SCENARIOS.filter((s) => !s.micro);
+    const unplayed = pool.filter((s) => !played.has(s.id));
+    const byFit = (a, b) => Math.abs(a.difficulty - wantLevel) - Math.abs(b.difficulty - wantLevel);
+    const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
+    el.hidden = false;
+    el.innerHTML = `
+      <div class="dc-copy">
+        <span class="dc-kicker">Next for you</span>
+        <h2>${pick.icon} ${pick.title}</h2>
+        <p>Your last ${recent.length === 1 ? 'day averaged' : `${recent.length} days averaged`} ${avg}% in range, so this one is pitched at ${pick.refTir}% for a careful player.</p>
+      </div>
+      <button class="btn ghost btn-sm" id="nextGo" type="button">Open it</button>`;
+    $('nextGo').addEventListener('click', () => this.openIntro(pick.id));
+  }
+
+  /** Shown once per browser, before the first day. */
+  maybeGate() {
+    let seen = false;
+    try { seen = localStorage.getItem('sq:gate') === '1'; } catch { seen = true; }
+    if (seen) return;
+    $('overlaySelect').inert = true;
+    open('overlayGate');
+  }
+
+  /* ==================== the week ==================== */
+
+  renderWeek() {
+    const el = $('weekCard');
+    if (!el) return;
+    const state = loadWeek();
+    const progress = weekProgress(state);
+    el.hidden = false;
+    if (!progress) {
+      el.innerHTML = `
+        <div class="dc-copy">
+          <span class="dc-kicker">The week</span>
+          <h2>Five days, one patient</h2>
+          <p>A training day leaves muscles sensitive; a late dinner leaves a short night. Yesterday keeps its consequences.</p>
+        </div>
+        <button class="btn ghost btn-sm" id="weekStart" type="button">Start the week</button>`;
+      $('weekStart').addEventListener('click', () => {
+        startWeek();
+        this.renderWeek();
+        this.openWeekDay();
+      });
+      return;
+    }
+    const day = currentWeekDay(state);
+    const title = progress.done ? 'Week complete' : `${SCENARIO_MAP[day.id].icon} ${SCENARIO_MAP[day.id].title}`;
+    el.innerHTML = `
+      <div class="dc-copy">
+        <span class="dc-kicker">The week · ${progress.done ? '5 of 5' : `day ${progress.dayNumber} of ${progress.of}`}</span>
+        <h2>${title}</h2>
+        <p>${progress.avg ? `Average so far: ${progress.avg}% in range. ` : ''}${progress.done ? 'Every day played.' : (day.why || 'A five-day week that carries yesterday into today.')}</p>
+      </div>
+      <button class="btn ghost btn-sm" id="weekGo" type="button">${progress.done ? 'Start again' : 'Continue'}</button>`;
+    $('weekGo').addEventListener('click', () => {
+      if (progress.done) { clearWeek(); startWeek(); }
+      this.renderWeek();
+      this.openWeekDay();
+    });
+  }
+
+  /** Start the week day that is next, with whatever yesterday left behind. */
+  openWeekDay() {
+    const day = currentWeekDay();
+    if (!day) return;
+    this.weekDay = day;
+    this.weekDayPending = true;
+    this.openIntro(day.id);
+  }
+
+  /* ==================== text mode and tones ==================== */
+
+  toggleText() {
+    this.textMode = !this.textMode;
+    $('btnText').setAttribute('aria-pressed', String(this.textMode));
+    $('btnText').classList.toggle('active', this.textMode);
+    $('chartText').hidden = !this.textMode;
+    $('chart').style.display = this.textMode ? 'none' : '';
+    this.lastTextKey = '';
+    this.render();
+  }
+
+  /** The chart, as sentences: the same information without the picture. */
+  renderText(series, clockMin, tr, iobV, cobV) {
+    const box = $('chartText');
+    if (!box || !this.textMode) return;
+    const key = `${Math.round(clockMin)}|${Math.round(series.at(-1).g)}|${Math.round(iobV * 10)}`;
+    const w = explainWindow(this.game.state, 60);
+    const hourKey = w ? Math.round(w.delta) : 0;
+    if (key + hourKey === this.lastTextKey) return;
+    this.lastTextKey = key + hourKey;
+    const st = this.game.state;
+    const g = Math.round(series.at(-1).g);
+    const last = series.slice(-6).filter((_, i, a) => i === 0 || i === a.length - 1);
+    const parts = [];
+    if (w) {
+      const moved = w.delta >= 0 ? `rose ${Math.round(w.delta)}` : `fell ${Math.abs(Math.round(w.delta))}`;
+      parts.push(`Over the last hour the line ${moved} mg/dL: carbohydrate ${w.carbs >= 0 ? '+' : ''}${Math.round(w.carbs)}, insulin −${Math.round(w.insulin)}, liver ${w.liver >= 0 ? '+' : ''}${Math.round(w.liver)}, exercise −${Math.round(w.exercise)}, kidneys −${Math.round(w.renal)}.`);
+    }
+    const ket = st.ketones || 0;
+    box.innerHTML = `
+      <p class="ct-now"><b>${fmt(clockMin)}</b> · ${g} mg/dL, ${tr.label.toLowerCase()}, ${g < 70 ? 'below the target range' : g > 180 ? 'above the target range' : 'inside the target range'}.</p>
+      <p>${iobV.toFixed(1)} units of insulin on board, ${Math.round(cobV)} grams of carbohydrate still arriving.${ket >= 0.3 ? ` Ketones ${ket.toFixed(1)} mmol/L.` : ''}</p>
+      <p class="ct-line">${parts.join(' ') || 'Nothing has moved the line much in the last hour.'}</p>
+      <p class="muted">Readings: ${last.map((p) => `${fmt(this.game.scenario.startMin + p.t)} ${Math.round(p.g)}`).join(' · ')}</p>`;
+  }
+
+  /* The line as pitch: low is low, high is high. Not a replacement for the
+     chart, a second way in for anyone who cannot see it. */
+  hearDay() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { this.showToast('This browser has no audio output', false); return; }
+    if (this.audioCtx) {
+      this.audioCtx.close();
+      this.audioCtx = null;
+      $('btnHear').classList.remove('active');
+      return;
+    }
+    const series = this.game.state?.series || [];
+    if (series.length < 2) return;
+    const ctx = new AC();
+    this.audioCtx = ctx;
+    $('btnHear').classList.add('active');
+    const step = Math.max(1, Math.ceil(series.length / 48));
+    const pts = series.filter((_, i) => i % step === 0);
+    const t0 = ctx.currentTime + 0.06;
+    const gap = Math.min(0.16, 5 / pts.length);
+    pts.forEach((p, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const g = Math.min(300, Math.max(40, p.g));
+      osc.type = 'sine';
+      osc.frequency.value = 180 + ((g - 40) / 260) * 700;
+      gain.gain.setValueAtTime(0, t0 + i * gap);
+      gain.gain.linearRampToValueAtTime(0.1, t0 + i * gap + gap * 0.2);
+      gain.gain.linearRampToValueAtTime(0, t0 + i * gap + gap);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(t0 + i * gap);
+      osc.stop(t0 + i * gap + gap);
+    });
+    const total = (pts.length * gap + 0.4) * 1000;
+    setTimeout(() => {
+      if (this.audioCtx === ctx) {
+        ctx.close();
+        this.audioCtx = null;
+        $('btnHear').classList.remove('active');
+      }
+    }, total);
+  }
+
+  /* ==================== setup ==================== */
   buildScenarioCards() {
     const grid = $('scenGrid');
+    const lab = $('mistakeGrid');
     const played = new Set(loadDays().map((d) => d.s));
-    grid.innerHTML = SCENARIOS.map((s, i) => `
-      <button class="scen-card" data-scen="${s.id}">
+    const card = (s, i, main) => `
+      <button class="scen-card${s.micro ? ' drill' : ''}" data-scen="${s.id}">
         <div class="sc-top">
           <span class="sc-ico">${s.icon}</span>
           <span class="sc-tag">${s.tag}</span>
-          ${i === 0 ? '<span class="sc-here">Start here</span>' : ''}
+          ${main && i === 0 ? '<span class="sc-here">Start here</span>' : ''}
           ${played.has(s.id) ? '<span class="sc-done" title="You have played this day">✓</span>' : ''}
         </div>
         <h3>${s.title}</h3>
         <p>${s.blurb}</p>
         <div class="sc-meta">
-          <span class="diff" title="Difficulty ${s.difficulty} of 5: a careful player finishes at ${s.refTir}% in range">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
-          <span class="ref-tir">${s.refTir}% careful</span>
+          ${s.micro ? '' : `<span class="diff" title="Difficulty ${s.difficulty} of 5: a careful player finishes at ${s.refTir}% in range">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= s.difficulty ? 'on' : ''}"></i>`).join('')}</span>
+          <span class="ref-tir">${s.refTir}% careful</span>`}
           <span>${s.duration / 60} h</span>
-          <span>·</span>
-          <span>${s.profile.icr} g/U</span>
+          ${s.micro ? '' : `<span>·</span><span>${s.profile.icr} g/U</span>`}
         </div>
-      </button>`).join('');
+      </button>`;
 
-    grid.querySelectorAll('[data-scen]').forEach((el) => {
+    grid.innerHTML = SCENARIOS.filter((s) => !s.micro).map((s, i) => card(s, i, true)).join('');
+    const drills = SCENARIOS.filter((s) => s.micro);
+    $('mistakeLab').hidden = drills.length === 0;
+    lab.innerHTML = drills.map((s, i) => card(s, i, false)).join('');
+
+    document.querySelectorAll('#scenGrid [data-scen], #mistakeGrid [data-scen]').forEach((el) => {
       el.addEventListener('click', () => this.openIntro(el.dataset.scen));
     });
   }
@@ -248,6 +450,20 @@ export class UI {
       } else {
         $('toast').hidden = true;
       }
+    });
+
+    // the hour behind the current number, term by term
+    $('btnWhy').addEventListener('click', () => this.openWhy());
+    // the same chart without the picture
+    $('btnText').addEventListener('click', () => this.toggleText());
+    $('btnHear').addEventListener('click', () => this.hearDay());
+    $('endOwnFile').addEventListener('change', (e) => this.loadOwnDay(e.target.files && e.target.files[0]));
+
+    // the one-time safety gate: a game is not a dosing calculator
+    $('gateOk').addEventListener('click', () => {
+      try { localStorage.setItem('sq:gate', '1'); } catch { /* private mode */ }
+      $('overlaySelect').inert = false;
+      close('overlayGate');
     });
 
     // the same day played carefully, live, so the player can see the target
@@ -465,13 +681,15 @@ export class UI {
 
     // keyboard
     window.addEventListener('keydown', (e) => {
-      if (e.target.matches('input, textarea')) return;
-      const anyAction = ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf'].some((id) => $(id).classList.contains('open'));
+      // a key event can be aimed at the document itself, which has no matches()
+      const el = e.target instanceof Element ? e.target : null;
+      if (el && el.matches('input, textarea')) return;
+      const anyAction = ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf', 'overlayWhy'].some((id) => $(id).classList.contains('open'));
       if (e.key === 'Escape' && anyAction) {
         this.closeMenu();
         return;
       }
-      if (e.code === 'Space' && !e.target.closest('button, a, input, [role="button"]')) {
+      if (e.code === 'Space' && (!el || !el.closest('button, a, input, [role="button"]'))) {
         e.preventDefault();
         this.togglePause();
         return;
@@ -512,6 +730,9 @@ export class UI {
     this.game.reset();
     this.renderProgress();
     this.buildScenarioCards();
+    this.renderDaily();
+    this.renderNext();
+    this.renderWeek();
     this.offerResume();
     if (location.search) history.replaceState(null, '', location.pathname);
     close('overlayEnd');
@@ -521,9 +742,21 @@ export class UI {
     this.render();
   }
 
-  openIntro(scenId) {
-    const sc = SCENARIOS.find((s) => s.id === scenId);
-    if (!sc) return;
+  openIntro(scenId, variant = null) {
+    const base = SCENARIOS.find((s) => s.id === scenId);
+    if (!base) return;
+    // the daily challenge is the same day with one condition added
+    let sc = variant ? withTweak(base, variant) : base;
+    // a week day starts with what yesterday left behind
+    if (this.weekDay && this.weekDayPending && this.weekDay.id === base.id) {
+      sc = {
+        ...sc,
+        startEffects: [...(sc.startEffects || []), ...(this.weekDay.carry ? [this.weekDay.carry] : [])],
+        weekDay: this.weekDay.dayNumber,
+        weekWhy: this.weekDay.why || '',
+      };
+    }
+    this.weekDayPending = false;
     this.game.start(sc);
     // a new day starts with no ghost and no questions owed
     this.ghost = null;
@@ -539,7 +772,8 @@ export class UI {
     this.saved = null;
     $('resume').hidden = true;
     this.lastSaveAt = 0;
-    $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`;
+    $('introKicker').textContent = `${sc.icon} ${sc.subtitle} · Difficulty ${sc.difficulty}/5 · a careful player finishes at ${sc.refTir}% in range`
+      + (sc.dailyLabel ? ` · Today's day: ${sc.dailyLabel}` : '');
     $('introTitle').textContent = sc.title;
     $('introText').textContent = sc.intro;
     $('introBrief').innerHTML = `
@@ -547,7 +781,8 @@ export class UI {
       <div class="brief-item"><span>Basal</span><b>${sc.basalMode === 'pump' ? `Pump ${sc.profile.basalRate} U/h` : `Glargine ${Math.round(sc.profile.basalRate * 24)} U`}</b></div>
       <div class="brief-item"><span>Carb ratio (ICR)</span><b>1 U → ${sc.profile.icr} g carbs</b></div>
       <div class="brief-item"><span>Sensitivity (ISF)</span><b>1 U → ${sc.profile.isf} mg/dL</b></div>
-      <div class="brief-item wide"><span>Goals</span><ul>${sc.goals.map((g) => `<li>${g}</li>`).join('')}</ul></div>`;
+      <div class="brief-item wide"><span>Goals</span><ul>${sc.goals.map((g) => `<li>${g}</li>`).join('')}</ul></div>
+      ${sc.weekWhy ? `<div class="brief-item wide"><span>From yesterday</span><b>${sc.weekWhy}</b></div>` : ''}`;
     close('overlaySelect');
     open('overlayIntro');
   }
@@ -589,7 +824,7 @@ export class UI {
   }
 
   closeMenu() {
-    ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf'].forEach(close);
+    ['overlayBolus', 'overlayFood', 'overlayBasal', 'overlayInfo', 'overlayWhatIf', 'overlayWhy'].forEach(close);
     if (this.menuResume && this.game.status === 'menu') {
       this.game.status = 'running';
     }
@@ -597,8 +832,43 @@ export class UI {
     this.acc = 0;
   }
 
-  /* ==================== events ==================== */
+  /* ==================== why ==================== */
 
+  openWhy() {
+    const st = this.game.state;
+    const sc = this.game.scenario;
+    if (!st || !sc) return;
+    const w = explainWindow(st, 60);
+    if (!w) return;
+    this.menuResume = this.game.status === 'running';
+    if (this.menuResume) this.game.status = 'menu';
+
+    $('whySub').textContent = `${fmt(sc.startMin + w.fromT)} → ${fmt(sc.startMin + w.toT)} · `
+      + `the line ${w.delta >= 0 ? 'rose' : 'fell'} ${Math.abs(Math.round(w.delta))} mg/dL`;
+
+    const rows = [
+      ['Carbohydrate arriving', w.carbs, 'carb'],
+      ['Insulin working', -w.insulin, 'ins'],
+      ['Liver output', w.liver, 'liver'],
+      ['Exercise uptake', -w.exercise, 'move'],
+      ['Kidneys above 180', -w.renal, 'kidney'],
+    ].filter(([, v]) => Math.abs(v) >= 1);
+    const max = Math.max(10, ...rows.map(([, v]) => Math.abs(v)));
+    $('whyRows').innerHTML = rows.map(([label, v, cls]) => `
+      <div class="why-row">
+        <span class="why-label">${label}</span>
+        <span class="why-bar ${cls}"><i style="width:${(Math.abs(v) / max * 100).toFixed(0)}%"></i></span>
+        <b class="why-val ${v >= 0 ? 'up' : 'down'}">${v >= 0 ? '+' : '−'}${Math.abs(Math.round(v))}</b>
+      </div>`).join('') || '<p class="end-ghost">Nothing moved the line much in the last hour.</p>';
+
+    const biggest = rows.slice().sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+    $('whyNote').textContent = biggest
+      ? `The largest single term is ${biggest[0].toLowerCase()}. These are the same terms the engine adds up every minute, shown in mg/dL, so they account for the change in the number.`
+      : 'A flat hour is still information: nothing was absorbing and nothing was working hard.';
+    open('overlayWhy');
+  }
+
+  /* ==================== events ==================== */
   showEvent(ev) {
     $('eventKicker').textContent = ev.kind === 'meal' ? 'Meal' : ev.kind === 'predict' ? 'Forecast' : 'Situation';
     $('eventTime').textContent = fmt(this.game.scenario.startMin + ev.at);
@@ -802,7 +1072,8 @@ export class UI {
     badge.className = 'grade-badge' + (res.grade === 'A' || res.grade === 'B' ? '' : res.grade === 'C' ? ' mid' : ' poor');
     $('endScore').textContent = res.score;
     $('endTitle').textContent = res.grade === 'A' ? 'A near-perfect day' : res.grade === 'B' ? 'A good day' : res.grade === 'C' ? 'A middling day' : 'A hard day';
-    $('endSub').textContent = `${res.shared ? 'Shared day · ' : ''}${res.scenario.title} · ${Math.round(res.minutes.total)} minutes simulated`;
+    $('endSub').textContent = `${res.shared ? 'Shared day · ' : ''}${res.scenario.title}
+      · ${Math.round(res.minutes.total)} minutes simulated${res.scenario.dailyLabel ? ` · Today's day: ${res.scenario.dailyLabel}` : ''}`;
 
     const ms = res.minutes;
     const pct = (v) => Math.round((v / ms.total) * 100);
@@ -818,8 +1089,29 @@ export class UI {
 
     this.lastEnd = res;
     clearDayProgress();
+
+    // a week day hands over to the next one; anything else hides the button
+    $('endOwnWrap').hidden = false;
+    $('endOwnNote').textContent = '';
+    const weekBtn = $('endWeek');
+    weekBtn.hidden = true;
+    if (res.scenario.weekDay && !res.shared) {
+      const state = recordWeekDay(res);
+      const next = currentWeekDay(state);
+      this.weekDay = next;
+      weekBtn.hidden = false;
+      weekBtn.textContent = next
+        ? `Next: ${SCENARIO_MAP[next.id].title} · day ${next.dayNumber}`
+        : 'Week complete — back to the days';
+      weekBtn.onclick = () => {
+        close('overlayEnd');
+        if (next) { this.weekDayPending = true; this.openIntro(next.id); }
+        else { this.weekDay = null; clearWeek(); this.showSelect(); }
+      };
+    }
     this.renderMetrics(res);
     this.renderTarget(res);
+    this.renderRival(res);
     this.renderMoments(res);
     this.renderDecisions(res);
     this.renderQuiz(res);
@@ -834,6 +1126,19 @@ export class UI {
         shareBtn.textContent = 'Link copied';
       } catch {
         shareBtn.textContent = 'Copy failed — select the address bar';
+        console.warn('clipboard unavailable', url);
+      }
+    };
+    const duelBtn = $('endDuelBtn');
+    duelBtn.textContent = 'Copy a duel link';
+    duelBtn.onclick = async () => {
+      const url = dayLink(res.scenario.id, res.actions || [], location.origin + location.pathname,
+        res.target || this.target || 0, res.tir);
+      try {
+        await navigator.clipboard.writeText(url);
+        duelBtn.textContent = `Copied — your ${res.tir}% is the number to beat`;
+      } catch {
+        duelBtn.textContent = 'Copy failed — select the address bar';
         console.warn('clipboard unavailable', url);
       }
     };
@@ -871,6 +1176,39 @@ export class UI {
     el.textContent = res.tir >= target
       ? `Challenge target ${target}% in range — met with ${res.tir}%.`
       : `Challenge target ${target}% in range — this day finished at ${res.tir}%.`;
+  }
+
+  /* A file from the player's own CGM, read here and drawn as the second line. */
+  async loadOwnDay(file) {
+    if (!file) return;
+    const note = $('endOwnNote');
+    note.textContent = 'Reading the file…';
+    try {
+      const parsed = parseCgm(await file.text());
+      if (parsed.error) { note.textContent = parsed.error; return; }
+      const own = parsed.series;
+      const s = cgmSummary(own);
+      note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. Nothing was uploaded or saved.`;
+      $('endOwnWrap').hidden = false;
+      const res = this.lastEnd;
+      requestAnimationFrame(() => {
+        drawDayChart($('endOwnChart'), res.series, res.scenario.duration, res.scenario.startMin, own);
+      });
+    } catch {
+      note.textContent = 'That file could not be read. A plain CSV export works best.';
+    }
+  }
+
+  /* A duel link carries the sender's result, so the replay can answer it. */
+  renderRival(res) {
+    const el = $('endRival');
+    const rival = res.rival || 0;
+    el.hidden = !rival;
+    if (!rival) return;
+    const diff = res.tir - rival;
+    el.textContent = diff === 0
+      ? `Duel: both days finished at ${res.tir}% in range.`
+      : `Duel: the rival finished at ${rival}%, this replay at ${res.tir}% — ${Math.abs(diff)} points ${diff > 0 ? 'ahead' : 'behind'}.`;
   }
 
   renderMetrics(res) {
@@ -1257,7 +1595,12 @@ export class UI {
 
     // effect chips
     const active = st.effects.filter((e) => st.t >= e.from && st.t < e.to);
-    const chipKey = active.map((e) => e.label + e.type).join('|') + (pump && st.tempBasal && st.t < st.tempBasal.until ? '|temp' : '');
+    // ketones get a chip of their own, but only once they are worth reading
+    const ket = st.ketones || 0;
+    const ketShown = ket >= 0.3;
+    const chipKey = active.map((e) => e.label + e.type).join('|')
+      + (pump && st.tempBasal && st.t < st.tempBasal.until ? '|temp' : '')
+      + (ketShown ? `|k${Math.round(ket * 5)}` : '');
     if (chipKey !== this.lastChipKey) {
       this.lastChipKey = chipKey;
       const items = active.map((e) => {
@@ -1266,6 +1609,10 @@ export class UI {
       });
       if (pump && st.tempBasal && st.t < st.tempBasal.until) {
         items.push(`<span class="chip"><i></i>Temporary basal ${st.tempBasal.percent}%</span>`);
+      }
+      if (ketShown) {
+        const bad = ket >= 1.5;
+        items.push(`<span class="chip ${bad ? 'danger' : 'warn'}" title="Blood ketones"><i></i>Ketones ${ket.toFixed(1)} mmol/L${bad ? ' — not a wait' : ''}</span>`);
       }
       $('chips').innerHTML = items.join('');
     }
@@ -1310,6 +1657,7 @@ export class UI {
       }
       const tir = Math.round((inR / series.length) * 100);
       const avg = Math.round(sum / series.length);
+      if (this.textMode) this.renderText(series, clockMin, tr, iobV, cobV);
       $('chartFoot').innerHTML = `
         <span>In range <b>${tir}%</b></span><span class="foot-sep"></span>
         <span>Average <b>${avg}</b> mg/dL</span><span class="foot-sep"></span>

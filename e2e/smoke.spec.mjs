@@ -15,6 +15,11 @@ function watchErrors(page) {
   return errors;
 }
 
+test.beforeEach(async ({ page }) => {
+  // the first-visit safety gate is a real screen; the smoke test is not a first visit
+  await page.addInitScript(() => localStorage.setItem('sq:gate', '1'));
+});
+
 test('landing page renders and links into the game', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/index.html');

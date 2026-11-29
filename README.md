@@ -60,7 +60,8 @@ here.
 
 ## What is simulated
 
-Eleven scenarios, each one day long (1440 simulated minutes), each with a different
+Seventeen days: eleven full days, two special ones (a steroid course, a fasting day) and
+four short drills in the mistake lab. Each is a day of simulated minutes with a different
 lesson: the first day, a late fatty dinner, a stressful workday, a sick day, a training
 day, a restaurant night, a dawn rise with no food involved, a night out with alcohol, a
 slow stomach (gastroparesis), a night shift, and a pump failure with ketones.

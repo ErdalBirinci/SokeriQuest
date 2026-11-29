@@ -48,9 +48,10 @@ function unpack(rows) {
 }
 
 /** game.html?day=<payload> — one scenario id plus its decisions. */
-export function dayLink(scenarioId, actions, baseUrl, target = 0) {
+export function dayLink(scenarioId, actions, baseUrl, target = 0, rival = 0) {
   const body = { s: scenarioId, a: pack(actions) };
   if (target > 0) body.t = Math.round(target);
+  if (rival > 0) body.r = Math.round(rival);
   const payload = b64.encode(JSON.stringify(body));
   return `${baseUrl}?day=${payload}`;
 }
@@ -62,7 +63,7 @@ export function readDay(search = '') {
     const data = JSON.parse(b64.decode(raw));
     const scenario = SCENARIO_MAP[data.s];
     if (!scenario || !Array.isArray(data.a)) return null;
-    return { scenario, actions: unpack(data.a), target: Number(data.t) || 0 };
+    return { scenario, actions: unpack(data.a), target: Number(data.t) || 0, rival: Number(data.r) || 0 };
   } catch {
     return null;
   }
