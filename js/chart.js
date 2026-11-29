@@ -3,6 +3,7 @@
    ============================================================ */
 
 import { INSULINS, RANGE, activityOf } from './model.js';
+import { readingsAt } from './blind.js';
 
 const Y_MIN = 40;
 const Y_MAX = 320;
@@ -35,6 +36,10 @@ export class GlucoseChart {
     this.decisionForecast = null;
     this.scenario = null;
     this.profile = null;
+    // fingerstick mode: the line is not drawn, only the checks
+    this.blind = false;
+    this.checkTimes = [];
+    this.onScrub = null;
     this._bind();
   }
 
@@ -89,6 +94,7 @@ export class GlucoseChart {
         this.tip.hidden = false;
         this._drawTip(null);
         this.render();
+        this.onScrub?.(this.hoverT);
       } else if (ev.key === 'Escape') {
         hide();
       }
@@ -105,6 +111,14 @@ export class GlucoseChart {
 
   setLayers(layers) {
     this.layers = { ...this.layers, ...layers };
+  }
+
+  setBlind(on, times = []) {
+    this.blind = Boolean(on);
+    this.checkTimes = times;
+    this.hoverT = null;
+    this.tip.hidden = true;
+    this.render();
   }
 
   render() {
@@ -197,7 +211,7 @@ export class GlucoseChart {
     }
 
     // the same day, played carefully: a target the player can steer by, not a scold
-    if (this.ghost && this.ghost.length > 1) {
+    if (!this.blind && this.ghost && this.ghost.length > 1) {
       let gd = '';
       for (const p of this.ghost) {
         if (p.t > now) break;
@@ -212,7 +226,7 @@ export class GlucoseChart {
     // tell which was which; the frozen promise outranks the rolling one while it
     // is still being settled, and each carries its own label.
     const forecast = this.activeForecast();
-    if (forecast) {
+    if (!this.blind && forecast) {
       const frozen = forecast.kind === 'frozen';
       let fd = '';
       for (const p of forecast.points) {
@@ -228,7 +242,7 @@ export class GlucoseChart {
     }
 
     // glucose line, coloured by zone
-    if (series.length > 1) {
+    if (!this.blind && series.length > 1) {
       let areaD = `M${X(series[0].t).toFixed(1)},${Y(series[0].g).toFixed(1)}`;
       for (const p of series) areaD += ` L${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
       areaD += ` L${X(series[series.length - 1].t).toFixed(1)},${top + plotH} L${X(series[0].t).toFixed(1)},${top + plotH} Z`;
@@ -255,6 +269,23 @@ export class GlucoseChart {
           d += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
         });
         parts.push(`<path d="${d}" fill="none" stroke="${zoneColor[s.z]}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`);
+      }
+    }
+
+    // no sensor: five checks, and nothing between them
+    if (this.blind) {
+      const readings = readingsAt(state.series, this.checkTimes);
+      for (const r of readings) {
+        if (r.t > now) continue;
+        const x = X(r.t).toFixed(1);
+        parts.push(`<line x1="${x}" y1="${top}" x2="${x}" y2="${top + plotH}" stroke="rgba(233,239,248,0.12)" stroke-dasharray="2 5"/>`);
+        parts.push(`<circle cx="${x}" cy="${Y(r.g).toFixed(1)}" r="3.4" fill="${COLORS.mint}" stroke="#0b1220" stroke-width="1.2"/>`);
+        parts.push(`<text x="${x}" y="${(Y(r.g) - 7).toFixed(1)}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="9.5" fill="#dfe7f1">${Math.round(r.g)}</text>`);
+      }
+      const next = readings.find((r) => r.t > now);
+      if (next) {
+        const nx = X(next.t).toFixed(1);
+        parts.push(`<text x="${nx}" y="${top + 10}" text-anchor="middle" font-family="ui-monospace,monospace" font-size="8.5" fill="#8496ad">${fmt(this.scenario.startMin + next.t)}</text>`);
       }
     }
 
@@ -293,7 +324,7 @@ export class GlucoseChart {
 
     this.svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     this.svg.innerHTML = parts.join('');
-    this.svg.setAttribute('aria-label', this.summary());
+    this.svg.setAttribute('aria-label', this.blind ? 'Fingerstick mode: five checks a day, and nothing between them.' : this.summary());
 
     if (this.hoverT != null) this._drawTip(null);
   }
