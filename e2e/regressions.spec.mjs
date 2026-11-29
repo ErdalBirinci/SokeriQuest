@@ -129,6 +129,32 @@ test('"Play again" keeps what yesterday left behind in the week', async ({ page 
   expect(errors).toEqual([]);
 });
 
+test('a day can be chosen and started with the keyboard alone', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/game.html');
+
+  const tabUntil = async (predicate, max = 30) => {
+    for (let i = 0; i < max; i += 1) {
+      if (await page.evaluate(predicate)) return true;
+      await page.keyboard.press('Tab');
+    }
+    return page.evaluate(predicate);
+  };
+
+  expect(await tabUntil(() => Boolean(document.activeElement?.closest?.('#scenGrid')))).toBe(true);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#overlayIntro')).toHaveClass(/open/);
+
+  expect(await tabUntil(() => document.activeElement?.id === 'introStart')).toBe(true);
+  await page.keyboard.press('Enter');
+
+  await expect(page.locator('#overlayIntro')).not.toHaveClass(/open/);
+  await expect(page.locator('#clock')).toBeVisible();
+  // the spoken glucose value is part of the accessibility promise, not decoration
+  await expect(page.locator('#srStatus')).toHaveAttribute('aria-live', 'polite');
+  expect(errors).toEqual([]);
+});
+
 test('fingerstick checks follow the day being started, not the last one', async ({ page }) => {
   const errors = watchErrors(page);
   await page.goto('/game.html');

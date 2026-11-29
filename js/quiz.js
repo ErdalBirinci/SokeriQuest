@@ -19,6 +19,12 @@ const BANK = {
       right: 1,
       why: 'IOB (insulin on board) is the active insulin left. COB is carbs still absorbing — related, but a different tap.',
     },
+    {
+      q: 'You gave 4 U at noon and 2 U at 13:30. At 14:00, IOB includes…',
+      options: ['Only the 2 U', 'Both doses, each partly used up', 'Neither dose any more'],
+      right: 1,
+      why: 'Both doses are still inside their action curves. The older one is partly spent, but it is still lowering glucose, so the new dose has to account for it.',
+    },
   ],
   lateBolus: [
     {
@@ -32,6 +38,12 @@ const BANK = {
       options: ['Right after the last bite', '10–20 minutes before', '2 hours before'],
       right: 1,
       why: 'Aspart and lispro start working around 15 minutes in and peak near 70. A 10–20 minute head start lets the two peaks meet.',
+    },
+    {
+      q: 'Which insulin is meant to be given before a meal?',
+      options: ['The rapid analogue', 'Long-acting glargine', 'Only a correction after the meal'],
+      right: 0,
+      why: 'A rapid analogue covers the meal; glargine is the flat background dose and is not timed to food.',
     },
   ],
   lows: [
@@ -47,6 +59,12 @@ const BANK = {
       right: 1,
       why: 'Late lows follow a dose that outlasted its meal, or activity that made the same dose act stronger.',
     },
+    {
+      q: 'Fifteen minutes after 15 g of glucose, the value is still 65 mg/dL. What now?',
+      options: ['Another 15 g, then recheck', 'A correction dose of rapid insulin', 'Wait an hour'],
+      right: 0,
+      why: 'The 15/15 rule repeats until the value is back above the low range. Insulin while low is the one move that makes it worse.',
+    },
   ],
   highs: [
     {
@@ -60,6 +78,12 @@ const BANK = {
       options: ['Insulin on board', 'How much water you drank', 'The time of day'],
       right: 0,
       why: 'A correction stacked on active insulin is the most common route from a high to a severe low.',
+    },
+    {
+      q: 'A pump user is 280 mg/dL, rising, with ketones. The first move is…',
+      options: ['Another bolus through the same pump', 'Change the site and give insulin by pen', 'Wait for the next meal'],
+      right: 1,
+      why: 'A blocked set can report no error while delivering nothing. Insulin through a new route is what stops ketones from climbing.',
     },
   ],
   wellDone: [
@@ -75,11 +99,21 @@ const BANK = {
       right: 1,
       why: 'Coefficient of variation separates a steady day from a day of sharp swings that happen to average out in range.',
     },
+    {
+      q: 'A flat line after a meal usually means…',
+      options: ['The dose matched the carbs, and the timing matched the arrival', 'No insulin was given', 'The sensor stopped reading'],
+      right: 0,
+      why: 'A flat line is two curves meeting: insulin action and carb absorption. Getting one right and the other wrong shows up as a rise or a fall.',
+    },
   ],
 };
 
-/** flags come from the game result; the first matching topics win. */
-export function pickQuestions(flags = {}, limit = 3) {
+/**
+ * flags come from the game result; due topics come from recall.js.
+ * One due topic leads the quiz, so a miss comes back even on a day that
+ * did not repeat it; today's own topics fill the rest.
+ */
+export function pickQuestions(flags = {}, limit = 3, due = []) {
   const topics = [];
   if (flags.stacking) topics.push('stacking');
   if (flags.lateBolus) topics.push('lateBolus');
@@ -91,14 +125,22 @@ export function pickQuestions(flags = {}, limit = 3) {
   // clean day
   if (topics.length < 2 && topics[0] !== 'wellDone') topics.push('wellDone');
 
+  // a topic that is due for review comes first, but a day that already asks it
+  // does not need it twice
+  const recall = due.filter((t) => BANK[t] && !topics.includes(t)).slice(0, 1);
+  const order = [...recall, ...topics];
+
+  // one question per topic per round, so a topic with a deep bank cannot crowd
+  // the others out of a three-question debrief
   const picked = [];
   const seen = new Set();
-  for (const topic of topics) {
-    for (const item of BANK[topic] || []) {
+  for (let round = 0; round < limit && picked.length < limit; round += 1) {
+    for (const topic of order) {
       if (picked.length >= limit) break;
-      if (seen.has(item.q)) continue;
+      const item = (BANK[topic] || [])[round];
+      if (!item || seen.has(item.q)) continue;
       seen.add(item.q);
-      picked.push({ ...item, topic });
+      picked.push({ ...item, topic, recall: recall.includes(topic) });
     }
   }
   return picked.slice(0, limit);

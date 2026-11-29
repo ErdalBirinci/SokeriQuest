@@ -2,7 +2,7 @@
    everything else is cache-first because the assets are content-stable. */
 
 // bump on release: the cache name is the version
-const CACHE = 'sokeriquest-v31';
+const CACHE = 'sokeriquest-v32';
 
 const SHELL = [
   './',
