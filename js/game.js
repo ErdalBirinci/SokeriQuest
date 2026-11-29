@@ -46,6 +46,8 @@ export class Game {
     this.lastMealAt = -999;
     this.result = null;
     this.fired = new Set();
+    // the situation currently waiting for an answer, if any
+    this.pendingEventId = null;
     this.logs = [];
     this.actions = [];
     this.silent = false;
@@ -102,6 +104,7 @@ export class Game {
       const ev = this.events.find((e) => !this.fired.has(e.id) && e.at === this.state.t);
       if (ev) {
         this.fired.add(ev.id);
+        this.pendingEventId = ev.id;
         this.status = 'event';
         this.emit('event', ev);
         stopped = true;
@@ -369,6 +372,7 @@ export class Game {
       });
       this.log('note', `Forecast: ${opt.label} in two hours`, '🔮');
     }
+    this.pendingEventId = null;
     this.status = 'running';
     this.captureForecast();
     this.recomputePrediction();
@@ -378,6 +382,7 @@ export class Game {
     const next = this.events.find((e) => !this.fired.has(e.id) && e.at === this.state.t);
     if (next) {
       this.fired.add(next.id);
+      this.pendingEventId = next.id;
       this.status = 'event';
       this.emit('event', next);
     }
@@ -460,8 +465,41 @@ export class Game {
       scenario: this.scenario,
       actions: this.actions.slice(),
     };
+    this.pendingEventId = null;
     this.status = 'ended';
     this.emit('end', this.result);
+  }
+
+  /**
+   * The whole day as plain data, including a situation that is still waiting.
+   *
+   * A save taken while a situation is on screen used to lose that situation: the
+   * event was already in `fired` (it is marked when delivered), so the restored day
+   * resumed from that minute with the decision silently skipped. `pendingEvent`
+   * carries the one that was never answered, and restore re-opens it.
+   */
+  snapshot() {
+    return {
+      v: 1,
+      id: this.scenario.id,
+      t: this.state.t,
+      state: structuredClone(this.state),
+      logs: this.logs.slice(-60),
+      actions: this.actions.slice(-200),
+      fired: [...this.fired],
+      pendingEvent: this.status === 'event' ? this.pendingEventId : null,
+      counters: {
+        totalInsulin: this.totalInsulin,
+        lastBolusAt: this.lastBolusAt,
+        lastMealAt: this.lastMealAt,
+        stackEvents: this.stackEvents,
+        preBoluses: this.preBoluses,
+        mealsEaten: this.mealsEaten,
+      },
+      decisionForecast: this.decisionForecast,
+      pendingForecast: this.pendingForecast,
+      savedAt: Date.now(),
+    };
   }
 
   /** Pick up a day that was saved mid-play. */
@@ -477,9 +515,22 @@ export class Game {
     this.decisionForecast = saved.decisionForecast || null;
     this.pendingForecast = saved.pendingForecast || null;
     this.undoSnap = null;
-    this.status = 'paused';
+    this.pendingEventId = null;
+
+    // the situation that was on screen when the tab closed, if it is still due here
+    const waiting = saved.pendingEvent
+      ? this.events.find((e) => e.id === saved.pendingEvent && e.at === this.state.t)
+      : null;
+
+    this.status = waiting ? 'event' : 'paused';
     this.recomputePrediction();
     this.emit('change');
+
+    if (waiting) {
+      this.fired.add(waiting.id);
+      this.pendingEventId = waiting.id;
+      this.emit('event', waiting);
+    }
     return true;
   }
 

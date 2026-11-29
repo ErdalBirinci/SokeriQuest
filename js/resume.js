@@ -11,28 +11,10 @@ const MIN_SAVE_MINUTE = 10;
 export function saveDayProgress(game) {
   if (!game || !game.state || !game.scenario) return;
   if (game.status === 'ended' || game.status === 'select') return;
+  if (typeof game.snapshot !== 'function') return;
   try {
-    const payload = {
-      v: 1,
-      id: game.scenario.id,
-      t: game.state.t,
-      state: structuredClone(game.state),
-      logs: game.logs.slice(-60),
-      actions: game.actions.slice(-200),
-      fired: [...game.fired],
-      counters: {
-        totalInsulin: game.totalInsulin,
-        lastBolusAt: game.lastBolusAt,
-        lastMealAt: game.lastMealAt,
-        stackEvents: game.stackEvents,
-        preBoluses: game.preBoluses,
-        mealsEaten: game.mealsEaten,
-      },
-      decisionForecast: game.decisionForecast,
-      pendingForecast: game.pendingForecast,
-      savedAt: Date.now(),
-    };
-    localStorage.setItem(KEY, JSON.stringify(payload));
+    // the payload lives in game.snapshot(), so the resume path can be tested in Node
+    localStorage.setItem(KEY, JSON.stringify(game.snapshot()));
   } catch {
     /* private mode or a full quota: the game works without it */
   }

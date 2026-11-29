@@ -208,27 +208,23 @@ export class GlucoseChart {
       }
     }
 
-    // the forecast frozen when the last decision was made, so it can be wrong
-    const df = this.decisionForecast;
-    if (df && df.points && df.points.length > 1) {
+    // ONE forecast at a time. Two dashed lines meant two guesses with no way to
+    // tell which was which; the frozen promise outranks the rolling one while it
+    // is still being settled, and each carries its own label.
+    const forecast = this.activeForecast();
+    if (forecast) {
+      const frozen = forecast.kind === 'frozen';
       let fd = '';
-      for (const p of df.points) {
+      for (const p of forecast.points) {
         fd += `${fd ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
       }
-      parts.push(`<path d="${fd}" fill="none" stroke="rgba(255,180,84,0.85)" stroke-width="1.4" stroke-dasharray="2 4" stroke-linecap="round"/>`);
-      const end = df.points[df.points.length - 1];
-      parts.push(`<text x="${X(end.t).toFixed(1)}" y="${(Y(end.g) - 6).toFixed(1)}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(255,180,84,0.9)">${Math.round(end.g)}</text>`);
-    }
-
-    // forecast
-    if (this.lastPrediction.length > 1) {
-      let d = '';
-      this.lastPrediction.forEach((p, i) => {
-        const x = X(p.t);
-        const y = Y(p.g);
-        d += i === 0 ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      parts.push(`<path d="${d}" fill="none" stroke="rgba(233,239,248,0.55)" stroke-width="1.6" stroke-dasharray="5 5" stroke-linecap="round"/>`);
+      const end = forecast.points[forecast.points.length - 1];
+      const stroke = frozen ? 'rgba(255,180,84,0.9)' : 'rgba(233,239,248,0.5)';
+      parts.push(`<path data-layer="forecast-${frozen ? 'frozen' : 'live'}" d="${fd}" fill="none" stroke="${stroke}" stroke-width="${frozen ? 1.6 : 1.4}" stroke-dasharray="${frozen ? '2 4' : '5 5'}" stroke-linecap="round"/>`);
+      const label = frozen
+        ? `${fmt(this.scenario.startMin + forecast.at)} · ${Math.round(end.g)}`
+        : '+4 h';
+      parts.push(`<text data-layer="forecast-label" x="${(X(end.t) - 4).toFixed(1)}" y="${(Y(end.g) + (frozen ? -6 : 14)).toFixed(1)}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="${frozen ? 'rgba(255,180,84,0.95)' : 'rgba(233,239,248,0.6)'}">${label}</text>`);
     }
 
     // glucose line, coloured by zone
@@ -302,6 +298,24 @@ export class GlucoseChart {
     if (this.hoverT != null) this._drawTip(null);
   }
 
+  /**
+   * The forecast the chart is showing, and why.
+   *
+   * Frozen = the promise made at the last decision, drawn until it has been settled
+   * (the comparison lands ninety minutes later, so it stays a little longer).
+   * Live = where the current line is heading over the next four hours.
+   */
+  activeForecast() {
+    const df = this.decisionForecast;
+    if (df && df.points && df.points.length > 1 && this.lastState && this.lastState.t <= df.t + 120) {
+      return { kind: 'frozen', points: df.points, at: df.t };
+    }
+    if (this.lastPrediction && this.lastPrediction.length > 1) {
+      return { kind: 'live', points: this.lastPrediction };
+    }
+    return null;
+  }
+
   /** The line as one sentence, for anyone who cannot see it. */
   summary() {
     const st = this.lastState;
@@ -312,7 +326,13 @@ export class GlucoseChart {
     const trend = rate < -0.6 ? 'falling quickly' : rate < -0.15 ? 'falling'
       : rate > 0.6 ? 'rising quickly' : rate > 0.15 ? 'rising' : 'steady';
     const zone = st.g < 70 ? 'below the target range' : st.g > 180 ? 'above the target range' : 'in range';
-    return `Glucose chart at ${fmt(this.scenario.startMin + st.t)}: ${Math.round(st.g)} mg/dL, ${trend}, ${zone}. Target range 70 to 180. Arrow keys read the line.`;
+    const f = this.activeForecast();
+    const forecast = f
+      ? f.kind === 'frozen'
+        ? ` The dashed line is the forecast made at ${fmt(this.scenario.startMin + f.at)}.`
+        : ' The dashed line is the forecast for the next four hours.'
+      : '';
+    return `Glucose chart at ${fmt(this.scenario.startMin + st.t)}: ${Math.round(st.g)} mg/dL, ${trend}, ${zone}.${forecast} Target range 70 to 180. Arrow keys read the line.`;
   }
 
   _drawTip(clientX) {
