@@ -985,3 +985,14 @@ a.icon-btn { display: inline-flex; align-items: center; text-decoration: none; }
 .chart-text .muted { color: var(--muted); }
 
 #endOwnFile { display: inline-block; margin: 6px 0 4px; }
+
+/* the decisions where the day and the careful ghost parted */
+.end-gap { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.end-gap li {
+  display: grid; gap: 3px;
+  padding: 10px 12px; border-left: 2px solid var(--violet, #9b8cff);
+  background: rgba(255, 255, 255, 0.03); border-radius: 0 10px 10px 0;
+  font-size: 12.5px;
+}
+.end-gap li b { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.end-gap li span { color: var(--text, #dfe7f1); }

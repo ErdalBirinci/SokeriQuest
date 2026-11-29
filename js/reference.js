@@ -139,6 +139,17 @@ export function playReferenceDay(scenario) {
     game.advanceTime(1);
   }
 
+  // the choices the careful day made, so the debrief can show the difference
+  game.result.referenceChoices = [...plan.entries()].map(([id, opt]) => {
+    const ev = game.events.find((e) => e.id === id);
+    return {
+      id,
+      at: ev ? ev.at : 0,
+      title: ev ? ev.title : '',
+      label: opt.label,
+      index: ev ? ev.options.indexOf(opt) : -1,
+    };
+  });
   game.result.rescues = rescues;
   return game.result;
 }

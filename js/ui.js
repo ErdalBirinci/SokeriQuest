@@ -14,6 +14,7 @@ import {
 } from './model.js';
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { bodyLines, meanOf } from './variants.js';
+import { uncertaintyBand } from './uncertainty.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
 import { saveDay, loadDays } from './history.js';
@@ -1127,6 +1128,7 @@ export class UI {
     let ghost = null;
     try {
       const ref = playReferenceDay(res.scenario);
+        this.lastReference = ref;
       if (ref && ref.series && ref.series.length) {
         ghost = ref.series;
         legend.textContent = `Dashed line: the same day played carefully — ${ref.tir}% in range, ${ref.minutes.low} min below 70.`;
@@ -1136,6 +1138,8 @@ export class UI {
       ghost = null;
     }
     if (!ghost) legend.hidden = true;
+    this.renderCarefulDiff(res);
+    this.renderUncertainty(res);
 
     open('overlayEnd');
     requestAnimationFrame(() => {
@@ -1273,6 +1277,60 @@ export class UI {
       const sensitive = lines.find((l) => l.id === 'sensitive');
       const resistant = lines.find((l) => l.id === 'resistant');
       note.textContent = `Your choices, replayed by the same engine on bodies that respond differently to insulin: ${meanOf(sensitive.series)} mg/dL average when 15% more sensitive (blue), ${meanOf(resistant.series)} when 15% less (amber), against ${meanOf(res.series)} on the profile this day assumes. Same decisions, different bodies — which is why nobody copies a dose.`;
+    };
+  }
+
+
+  /* What the careful day chose where you chose something else. */
+  renderCarefulDiff(res) {
+    const wrap = $('endGapWrap');
+    const list = $('endGap');
+    const note = $('endGapNote');
+    const ref = this.lastReference;
+    const chosen = new Map((res.actions || []).filter((a) => a.k === 'opt').map((a) => [a.id, a.i]));
+    if (!ref || !ref.referenceChoices || !chosen.size) { wrap.hidden = true; return; }
+    const scen = res.scenario;
+    const rows = [];
+    for (const choice of ref.referenceChoices) {
+      const mine = chosen.get(choice.id);
+      if (mine === undefined || mine === choice.index) continue;
+      const idx = Number(String(choice.id).split(':').pop());
+      const ev = scen.events[idx];
+      const mineLabel = ev && ev.options[mine] ? ev.options[mine].label : 'another option';
+      const at = ref.scenario ? ref.scenario.startMin + choice.at : choice.at;
+      rows.push(`<li><b>${fmt(at)} · ${choice.title}</b><span>You: ${mineLabel}</span><span>The careful day: ${choice.label}</span></li>`);
+    }
+    wrap.hidden = false;
+    if (!rows.length) {
+      list.innerHTML = '';
+      note.textContent = 'You made the same calls the careful day made. The line still differs — the game is not one right answer.';
+      return;
+    }
+    list.innerHTML = rows.slice(0, 5).join('');
+    note.textContent = `${rows.length} decision${rows.length === 1 ? '' : 's'} differ from the careful day. Both are legitimate choices; the debrief just shows what the other one did.`;
+  }
+
+  /* How much of the shape survives when the two unknowns move. */
+  renderUncertainty(res) {
+    const wrap = $('endBandWrap');
+    const btn = $('endBand');
+    const note = $('endBandNote');
+    const svg = $('endBandChart');
+    if (!res.actions || !res.actions.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    btn.textContent = 'Show the band';
+    btn.classList.remove('active');
+    svg.innerHTML = '';
+    note.textContent = '';
+    btn.onclick = () => {
+      const band = uncertaintyBand(res.scenario, res.actions);
+      if (!band) { note.textContent = 'This day cannot be replayed.'; return; }
+      btn.classList.add('active');
+      drawDayChart(svg, res.series, res.scenario.duration, res.scenario.startMin, null, [], band.band);
+      const widths = band.band.map((p) => p.hi - p.lo);
+      const width = Math.round(widths.reduce((a, b) => a + b, 0) / widths.length);
+      const maxWidth = Math.round(Math.max(...widths));
+      note.textContent = `The same decisions replayed with the carb count and insulin sensitivity each off by 10–15%: four days, and the shaded band is where they land. The line moves by ${width} mg/dL on average, and up to ${maxWidth} at its widest. Inside that band the shape is your decisions; the exact number is the model.`;
     };
   }
 
