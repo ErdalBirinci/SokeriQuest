@@ -134,3 +134,79 @@ test('a day that starts after the scenario ends lines up nowhere, and is empty',
   assert.equal(aligned.series.length, 0);
   assert.equal(aligned.dropped, parsed.series.length);
 });
+
+/* A file where only some rows carry a timestamp used to lose the clock
+   entirely (under 80% was treated as "no clock") and lay every reading at a
+   five-minute interval. That silently redrew the day. The timestamped rows are
+   anchors now, and the others are placed around them. */
+
+const partlyClocked = `Timestamp,Glucose Value (mg/dL)
+2026-11-28T08:00:00,100
+,104
+,108
+,112
+,116
+2026-11-28T08:22:00,120
+,124
+,128
+,132
+2026-11-28T08:40:00,136
+`;
+
+const leadingGap = `Timestamp,Glucose Value (mg/dL)
+,100
+,106
+2026-11-28T08:10:00,112
+,118
+,124
+2026-11-28T08:25:00,130
+,134
+,138
+`;
+
+const oneAnchor = `Timestamp,Glucose Value (mg/dL)
+,100
+,104
+,108
+2026-11-28T08:10:00,112
+,116
+,120
+,124
+,128
+,132
+`;
+
+test('a partly timestamped file keeps its real times, not an even five-minute grid', () => {
+  const parsed = parseCgm(partlyClocked);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.series.length, 10);
+  // the anchors are exact, including the irregular 22 and 40 minutes
+  assert.equal(parsed.series[5].t, 22);
+  assert.equal(parsed.series[9].t, 40);
+  // without the clock this row would have been at minute 20
+  assert.ok(Math.abs(parsed.series[4].t - 17.6) <= 1, `row 4 at ${parsed.series[4].t}`);
+  assert.equal(parsed.startMin, 8 * 60);
+});
+
+test('rows before the first timestamp are placed backwards and move the start time', () => {
+  const parsed = parseCgm(leadingGap);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.series.length, 8);
+  // first stamped row is 08:10 at index 2; two rows earlier is 08:00
+  assert.equal(parsed.startMin, 8 * 60);
+  assert.equal(parsed.series[2].t, 10);
+  assert.equal(parsed.series[0].t, 0);
+  assert.equal(parsed.series[7].t, 35);
+});
+
+test('one timestamped row is enough to keep the clock', () => {
+  const parsed = parseCgm(oneAnchor);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.series.length, 9);
+  assert.equal(parsed.startMin, 8 * 60 + 10 - 15);
+  assert.equal(parsed.series[3].t, 15);
+  assert.equal(parsed.series[0].t, 0);
+  const aligned = alignToDay(parsed, 7 * 60, 1440);
+  assert.equal(aligned.anchored, true);
+  assert.equal(aligned.offset, 55);
+});
