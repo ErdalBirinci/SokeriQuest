@@ -6,6 +6,7 @@ import * as M from './model.js';
 import { FOOD_MAP, SCENARIOS } from './data.js';
 import { explainLows } from './review.js';
 import { dayMetrics } from './metrics.js';
+import { LESSONS } from './lessons.js';
 
 const FORECAST_LABEL = { low: 'below 70', range: '70–180', high: 'above 180' };
 const classify = (g) => (g < 70 ? 'low' : g > 180 ? 'high' : 'range');
@@ -430,21 +431,7 @@ export class Game {
 
     // the causal pass: name the decision behind the worst low, not the number
     notes.push(...explainLows(this.state, { startMin: this.scenario.startMin, limit: 2 }));
-
-    const tail = {
-      firstDay: 'The core lesson: the glucose line is the difference between two curves — insulin action and carb absorption. Getting them to meet matters more than the size of the dose.',
-      lateDinner: 'With a late, fatty meal, one bolus rarely covers the tail. Giving part of the dose 1.5–2 hours later (a split bolus) flattens the second peak.',
-      workdayStress: 'Stress raises glucose without food. When you notice it, a small correction is enough; a large dose turns into a low once the stress passes.',
-      sickDay: 'Infection increases insulin needs. Stopping basal lets glucose run away; fluids, frequent checks and extra doses are the answer.',
-      trainingDay: 'Exercise makes insulin work better, and the effect lasts 12–24 hours. The night low after training is the most commonly missed risk.',
-      restaurantNight: 'Fat plus carbs produces two waves. Plan for a single peak and you will miss the second one.',
-      dawn: 'The dawn rise is the liver responding to morning hormones, not a mistake. Correct it early and small, or let breakfast carry it.',
-      nightOut: 'Alcohol switches the liver off for hours. The low arrives after you stop paying attention, which is why the bed check matters more than the last drink.',
-      slowStomach: 'When the stomach is slow, the dose has to be split: some up front, some when the food actually arrives. One large dose cannot cover both ends.',
-      shiftWork: 'The clock moved but the body did not. Night-shift glucose is hardest in the hours that used to be sleep.',
-      pumpFailure: 'A pump with a blocked set delivers nothing, and it reports no error. High and rising plus a pump means ketones, a new site and insulin by pen — not another bolus into the same dead site.',
-    };
-    if (tail[this.scenario.id]) notes.push({ kind: 'note', text: tail[this.scenario.id] });
+    if (LESSONS[this.scenario.id]) notes.push({ kind: 'note', text: LESSONS[this.scenario.id] });
 
     const metrics = dayMetrics(this.state.series, this.state);
     const flags = {

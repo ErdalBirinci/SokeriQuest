@@ -13,6 +13,7 @@ import {
   glucoseState, trendInfo, glucoseRate, mealPeakMinutes, explainWindow,
 } from './model.js';
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
+import { bodyLines, meanOf } from './variants.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
 import { saveDay, loadDays } from './history.js';
@@ -1090,6 +1091,7 @@ export class UI {
     this.renderRival(res);
     this.renderMoments(res);
     this.renderDecisions(res);
+    this.renderBodies(res);
     this.renderQuiz(res);
     this.renderTable(res);
 
@@ -1250,6 +1252,30 @@ export class UI {
     $('endDecisionList').innerHTML = interesting.map(({ a, i }) => `
       <li><span>${describeAction(a, res.scenario)}</span><button class="tiny-btn" data-whatif="${i}">What if…</button></li>`).join('');
   }
+
+  /* The same decisions on a body that responds differently to insulin. */
+  renderBodies(res) {
+    const wrap = $('endBodiesWrap');
+    const btn = $('endBodies');
+    const note = $('endBodiesNote');
+    const svg = $('endBodiesChart');
+    if (!res.actions || !res.actions.length) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    btn.textContent = 'Same day, three bodies';
+    btn.classList.remove('active');
+    svg.innerHTML = '';
+    note.textContent = '';
+    btn.onclick = () => {
+      const lines = bodyLines(res.scenario, res.actions);
+      if (!lines.length) { note.textContent = 'This day cannot be replayed.'; return; }
+      btn.classList.add('active');
+      drawDayChart(svg, res.series, res.scenario.duration, res.scenario.startMin, null, lines);
+      const sensitive = lines.find((l) => l.id === 'sensitive');
+      const resistant = lines.find((l) => l.id === 'resistant');
+      note.textContent = `Your choices, replayed by the same engine on bodies that respond differently to insulin: ${meanOf(sensitive.series)} mg/dL average when 15% more sensitive (blue), ${meanOf(resistant.series)} when 15% less (amber), against ${meanOf(res.series)} on the profile this day assumes. Same decisions, different bodies — which is why nobody copies a dose.`;
+    };
+  }
+
 
   renderQuiz(res) {
     const questions = pickQuestions(res.flags || {});
