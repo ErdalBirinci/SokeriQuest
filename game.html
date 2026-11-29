@@ -213,9 +213,11 @@
         Each day is up to 1,440 minutes of insulin, food and weather. Pick one and try to stay in range.
       </p>
     </div>
-    <div class="daily-card" id="dailyCard" hidden></div>
-    <div class="next-card" id="nextCard" hidden></div>
-    <div class="week-card" id="weekCard" hidden></div>
+    <div class="pick-strip" id="pickStrip" hidden>
+      <button class="strip-item today" id="stripToday" type="button" hidden></button>
+      <button class="strip-item next" id="stripNext" type="button" hidden></button>
+      <button class="strip-item week" id="stripWeek" type="button" hidden></button>
+    </div>
     <div class="resume" id="resume" hidden>
       <p class="resume-text" id="resumeText"></p>
       <div class="resume-actions">

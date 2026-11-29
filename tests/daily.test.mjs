@@ -47,8 +47,11 @@ test('a variation only changes the day it belongs to', () => {
   assert.equal(base.startEffects?.length ?? 0, withCondition.startEffects.length - 1);
   assert.equal(withCondition.startEffects.at(-1).type, 'sens');
   assert.equal(withCondition.dailyLabel, 'A short night');
-  // no tweak: the very same object, so nothing else can drift
-  assert.equal(withTweak(base, { id: 'firstDay', label: 'An ordinary day', tweak: null }), base);
+  // no tweak: no extra effect, but the day still knows it is today's
+  const plain = withTweak(base, { id: 'firstDay', label: 'An ordinary day', tweak: null });
+  assert.equal(plain.startEffects?.length ?? 0, base.startEffects?.length ?? 0);
+  assert.equal(plain.dailyLabel, 'An ordinary day');
+  assert.equal(withTweak(base, null), base);
 });
 
 test('the drills are not part of the daily rotation', () => {

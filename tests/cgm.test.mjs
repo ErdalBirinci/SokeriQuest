@@ -76,3 +76,61 @@ test('an ordinary link has no rival and still reads', () => {
   assert.equal(read.rival, 0);
   assert.equal(read.target, 80);
 });
+
+/* The imported line is placed on the scenario's clock. A file with no
+   timestamps cannot be, and the caller has to say that instead of pretending. */
+
+import { alignToDay } from '../js/cgm.js';
+
+const glucoseOnly = `112
+118
+126
+137
+149
+161
+172
+181
+190
+`;
+
+test('a timestamped export carries the clock time of its first reading', () => {
+  assert.equal(parseCgm(dexcom).startMin, 7 * 60 + 2);
+  assert.equal(parseCgm(libre).startMin, 7 * 60);
+});
+
+test('a file with no timestamps has no clock, and says so', () => {
+  const parsed = parseCgm(glucoseOnly);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.startMin, null);
+  assert.equal(parsed.series.length, 9);
+  assert.equal(parsed.series[1].t, 5);
+  const aligned = alignToDay(parsed, 6 * 60, 1440);
+  assert.equal(aligned.anchored, false);
+  assert.equal(aligned.offset, 0);
+  assert.equal(aligned.series[0].t, 0);
+});
+
+test('a 07:02 export is shifted to sit at 07:02, not at the start of the day', () => {
+  const parsed = parseCgm(dexcom);
+  const aligned = alignToDay(parsed, 6 * 60, 1440);
+  assert.equal(aligned.anchored, true);
+  assert.equal(aligned.offset, 62);
+  assert.equal(aligned.series[0].t, 62);
+  assert.equal(aligned.series.at(-1).t, 102);
+  assert.equal(aligned.dropped, 0);
+});
+
+test('readings before the scenario starts are left out, and counted', () => {
+  const parsed = parseCgm(dexcom); // starts 07:02
+  const aligned = alignToDay(parsed, 7 * 60 + 30, 1440); // scenario starts later
+  assert.equal(aligned.offset, -28);
+  assert.equal(aligned.dropped, 6);
+  assert.ok(aligned.series.every((p) => p.t >= 0));
+});
+
+test('a day that starts after the scenario ends lines up nowhere, and is empty', () => {
+  const parsed = parseCgm(libre); // 07:00, 105 minutes long
+  const aligned = alignToDay(parsed, 20 * 60, 240); // 20:00, four hours
+  assert.equal(aligned.series.length, 0);
+  assert.equal(aligned.dropped, parsed.series.length);
+});
