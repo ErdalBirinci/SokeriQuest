@@ -362,4 +362,54 @@ export const EXTRA_SCENARIOS = [
       },
     ],
   },
+  {
+    id: 'microHypo',
+    title: 'The Low Before Lunch',
+    subtitle: 'Drill · 4 h',
+    icon: '🔻',
+    tag: 'Mistake lab',
+    micro: true,
+    refTir: 100,
+    blurb: 'A low before lunch: treat it, recheck it, and do not dose for it.',
+    startMin: 12 * 60,
+    duration: 240,
+    rapid: 'aspart',
+    basalMode: 'pump',
+    profile: { weight: 68, isf: 50, icr: 12, basalRate: 0.7, startGlucose: 72, egpBaseline: 0.5 },
+    startEffects: [{ type: 'egp', value: -0.12, dur: 90, label: 'Insulin still active' }],
+    goals: [
+      'Treat a low with fast carbohydrate, not insulin',
+      'Recheck before treating again',
+      'Eat lunch after the low is over, not into it',
+    ],
+    intro: '12:00. Glucose is 72 and the arrow is down, with breakfast insulin still working. Lunch is two hours away. The next four hours are about the next fifteen minutes.',
+    events: [
+      {
+        at: 10, kind: 'moment', title: '72, and falling',
+        text: 'The arrow has been down for twenty minutes. You feel it in your hands before the number confirms it.',
+        hint: 'Fifteen grams of fast carbohydrate is the first move. Insulin for a low is the mistake this drill exists to catch.',
+        options: [
+          { label: 'Fifteen grams of fast carbohydrate, then recheck', detail: '12 g of tablets plus a little juice', eat: [{ food: 'glukozTablet' }, { food: 'meyveSuyu' }] },
+          { label: 'Two units to blunt the rebound', detail: 'Insulin while low', danger: true },
+          { label: 'Wait ten minutes and see', detail: 'The fall continues', skip: true },
+        ],
+      },
+      {
+        at: 45, kind: 'moment', title: 'The recheck',
+        text: 'Forty-five minutes later the number is still under 90 and the arrow is flat.',
+        options: [
+          { label: 'Another twelve grams — still under 70', detail: 'The 15/15 rule, second round', eat: [{ food: 'glukozTablet' }] },
+          { label: 'Nothing more, it is climbing', detail: 'Watch and wait', skip: true },
+        ],
+      },
+      {
+        at: 150, kind: 'meal', title: 'Lunch, two hours late',
+        text: 'Soup and bread, and an appetite back. The low is over; now the meal has to be counted.',
+        options: [
+          { label: 'Lentil soup and bread', detail: '46 g carbs · low GI', eat: [{ food: 'mercimek' }, { food: 'tamBugday', n: 2 }] },
+          { label: 'Chicken salad', detail: '6 g carbs', eat: [{ food: 'tavukSalata' }] },
+        ],
+      },
+    ],
+  },
 ];
