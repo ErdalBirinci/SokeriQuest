@@ -129,6 +129,9 @@ export function createState(profile) {
     basalMode: injected ? 'injection' : 'pump',
     basalInfusion: injected ? 0 : profile.basalRate / 60,
     tempBasal: null,
+    // a marker of insulin deficiency, in mmol/L. It follows sustained high
+    // glucose and does not feed back into glucose: it is a reading, not a force.
+    ketones: 0,
     nextId: 1,
   };
   state.series.push({ t: 0, g: state.g, ins: profile.basalRate / 60, carb: 0 });
@@ -353,8 +356,23 @@ function substep(state, profile, dt) {
   const r = computeRates(state, profile);
   state.g = clamp(state.g + r.dg * dt, 25, 600);
   state.t += dt;
+  updateKetones(state, dt);
 
-  return { ins: r.act, carb: absorbedNow / dt };
+  return { ins: r.act, carb: absorbedNow / dt, r };
+}
+
+/**
+ * Ketones, in mmol/L, 0–8. Above 200 mg/dL the body starts making them; the
+ * longer the glucose stays high, the higher the reading. Insulin, fluid and a
+ * working site bring it down. Deliberately one-way: the number never changes
+ * glucose, so measuring the scenarios stays valid.
+ */
+function updateKetones(state, dt) {
+  const hyper = clamp((state.g - 170) / 90, 0, 3);
+  const stress = activeEffects(state).reduce((a, e) => a + (e.type === 'egp' ? e.value : 0), 0);
+  const drive = 0.0058 * hyper * (1 + Math.min(0.6, stress * 0.55));
+  const clearance = 0.0018 * Math.max(0, state.ketones || 0);
+  state.ketones = clamp((state.ketones || 0) + (drive - clearance) * dt, 0, 8);
 }
 
 /**
@@ -367,21 +385,56 @@ export function advance(state, profile, minutes) {
   for (let i = 0; i < whole; i++) {
     let ins = 0;
     let carb = 0;
+    let lastR = null;
     for (let j = 0; j < 2; j++) {
       const r = substep(state, profile, 0.5);
       ins += r.ins;
       carb += r.carb;
+      lastR = r.r;
     }
     const sample = {
       t: Math.round(state.t),
       g: state.g,
       ins: ins / 2,
       carb: carb / 2,
+      k: state.ketones,
+      // the terms behind dg/dt for this minute, so the game can say why the
+      // line moved instead of only how far (all in mg/dL per min)
+      egp: lastR ? lastR.egp : 0,
+      drop: lastR ? lastR.insulinDrop : 0,
+      ex: lastR ? lastR.exerciseUptake : 0,
+      ren: lastR ? lastR.renal : 0,
+      carbDg: lastR ? lastR.carb * profile.carbGain : 0,
     };
     state.series.push(sample);
     out.push(sample);
   }
   return out;
+}
+
+/**
+ * Why the line moved over the last `minutes`: the same terms the integrator
+ * used, summed. mg/dL, so they add up to the change in glucose.
+ */
+export function explainWindow(state, minutes = 60) {
+  const series = state.series || [];
+  if (series.length < 3) return null;
+  const end = series.length - 1;
+  const start = Math.max(0, end - Math.min(minutes, end));
+  const sum = { carbs: 0, insulin: 0, liver: 0, exercise: 0, renal: 0, ketones: 0 };
+  for (let i = start + 1; i <= end; i++) {
+    const s = series[i];
+    sum.carbs += s.carbDg || 0;
+    sum.insulin += s.drop || 0;
+    sum.liver += s.egp || 0;
+    sum.exercise += s.ex || 0;
+    sum.renal += s.ren || 0;
+  }
+  const fromT = series[start].t;
+  const toT = series[end].t;
+  const delta = series[end].g - series[start].g;
+  const net = sum.carbs - sum.insulin - sum.exercise - sum.renal + sum.liver;
+  return { ...sum, delta, net, fromT, toT, minutes: toT - fromT, ketones: state.ketones || 0 };
 }
 
 /**

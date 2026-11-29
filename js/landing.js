@@ -98,7 +98,7 @@ $$('.tilt').forEach((el) => attachTilt(el, 6));
 
 const scenGrid = $('#landingScenarios');
 if (scenGrid) {
-  scenGrid.innerHTML = SCENARIOS.map((s) => `
+  scenGrid.innerHTML = SCENARIOS.filter((s) => !s.micro).map((s) => `
     <button class="scenario tilt" data-scenario="${s.id}" type="button">
       <span class="sc-ico" aria-hidden="true">${s.icon}</span>
       <h3>${s.title}</h3>

@@ -12,7 +12,7 @@
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="SokeriQuest" />
 <meta property="og:title" content="SokeriQuest — play a day of glucose decisions" />
-<meta property="og:description" content="Eleven scenarios, one engine: match rapid insulin to fast and slow carbs and keep the line between 70 and 180." />
+<meta property="og:description" content="Seventeen days, one engine: match rapid insulin to fast and slow carbs and keep the line between 70 and 180." />
 <meta property="og:image" content="https://erdalbirinci.github.io/SokeriQuest/og.png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
@@ -96,13 +96,17 @@
           <span class="lg lg-ghost" hidden><i></i>Careful play</span>
         </div>
         <div class="chart-tools">
+          <button id="btnWhy" class="tiny-btn" title="What moved the line in the last hour">Why?</button>
           <button id="btnGhost" class="tiny-btn" title="Show the same day played carefully" aria-pressed="false">Ghost</button>
+          <button id="btnText" class="tiny-btn" title="Read the chart as text" aria-pressed="false">Text</button>
+          <button id="btnHear" class="tiny-btn" title="Play the day as tones">Hear</button>
           <button id="btnLayers" class="tiny-btn active" title="Toggle layers">Layers</button>
         </div>
       </div>
       <div class="chart-host" id="chartHost">
         <svg id="chart" preserveAspectRatio="none" role="img" tabindex="0" aria-label="Glucose chart"></svg>
         <div class="chart-tip" id="chartTip" hidden></div>
+        <div class="chart-text" id="chartText" hidden></div>
       </div>
       <div class="chart-foot" id="chartFoot"></div>
     </section>
@@ -205,10 +209,13 @@
       <a class="back-link" href="./index.html">← Back to home</a>
       <h1>Choose a day.</h1>
       <p class="select-lead">
-        Eleven scenarios, one engine. Each day is 1,440 minutes of insulin, food and weather.
-        Pick one and try to stay in range.
+        Seventeen days, one engine: eleven full days, two special ones and four short drills.
+        Each day is up to 1,440 minutes of insulin, food and weather. Pick one and try to stay in range.
       </p>
     </div>
+    <div class="daily-card" id="dailyCard" hidden></div>
+    <div class="next-card" id="nextCard" hidden></div>
+    <div class="week-card" id="weekCard" hidden></div>
     <div class="resume" id="resume" hidden>
       <p class="resume-text" id="resumeText"></p>
       <div class="resume-actions">
@@ -218,6 +225,11 @@
     </div>
     <div class="progress" id="selectProgress" hidden></div>
     <div class="scen-grid" id="scenGrid"></div>
+    <div class="mistake-lab" id="mistakeLab" hidden>
+      <h2>Mistake lab</h2>
+      <p>Four short drills, four hours each. One classic error, one decision, and the line to show you what it cost.</p>
+      <div class="scen-grid" id="mistakeGrid"></div>
+    </div>
     <div class="challenge">
       <label for="targetInput">Class challenge</label>
       <input id="targetInput" type="number" min="50" max="100" step="5" placeholder="80" inputmode="numeric" />
@@ -229,7 +241,25 @@
     <p class="disclaimer">
       An educational simulation. For dose decisions, follow the plan from your diabetes team —
       the numbers here are not personal medical advice.
+      <a class="back-link" href="./privacy.html">What this site stores on your device →</a>
     </p>
+  </div>
+</div>
+
+<div class="overlay gate" id="overlayGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="modal">
+    <div class="modal-kicker">Before you start</div>
+    <h2 id="gateTitle">A teaching model, not your dose</h2>
+    <p class="modal-text">The line here comes from a simplified physiology model. It is good for learning why timing matters and bad for deciding what to inject.</p>
+    <ul class="gate-list">
+      <li>The numbers come from a model, not from your body.</li>
+      <li>Everything you play stays in this browser. No account, no upload.</li>
+      <li>Dose decisions belong to you and your diabetes team.</li>
+    </ul>
+    <div class="modal-actions">
+      <a class="btn ghost" href="./privacy.html">What is stored</a>
+      <button class="btn primary" id="gateOk" data-autofocus>I understand</button>
+    </div>
   </div>
 </div>
 
@@ -384,6 +414,7 @@
     <div class="end-chart"><svg id="endChart"></svg></div>
     <p class="end-ghost" id="endGhost" hidden></p>
     <p class="end-target" id="endTarget" hidden></p>
+    <p class="end-ghost" id="endRival" hidden></p>
     <div class="end-metrics" id="endMetrics"></div>
     <div class="end-section" id="endMoments" hidden>
       <h3>The three moments that decided the day</h3>
@@ -402,6 +433,13 @@
       <div class="end-agp"><svg id="endAgp" role="img" aria-label="Glucose profile across the saved days"></svg></div>
       <p class="end-ghost" id="endAgpNote"></p>
     </div>
+    <div class="end-section" id="endOwnWrap" hidden>
+      <h3>Compare with your own day</h3>
+      <p class="end-ghost">A CSV export from your CGM (Dexcom, Libre and most others). It is read in this page and drawn as the dashed line — never uploaded, never saved.</p>
+      <input type="file" id="endOwnFile" accept=".csv,.txt,text/csv,text/plain" class="tiny-btn" />
+      <p class="end-ghost" id="endOwnNote"></p>
+      <div class="end-chart"><svg id="endOwnChart" role="img" aria-label="Your imported day against this scenario"></svg></div>
+    </div>
     <div class="end-section" id="endDecisions" hidden>
       <h3>What if?</h3>
       <p class="end-ghost">Replay the same day with one decision changed. The engine is deterministic, so only that choice moves the line.</p>
@@ -414,8 +452,23 @@
     <div class="modal-actions">
       <button class="btn ghost" id="endTableToggle">Readings table</button>
       <button class="btn ghost" id="endShare">Copy link to this day</button>
+      <button class="btn ghost" id="endDuelBtn">Copy a duel link</button>
+      <button class="btn ghost" id="endWeek" hidden>Next day in the week</button>
       <button class="btn ghost" id="endSelect">Scenarios</button>
       <button class="btn primary" id="endRetry">Play again</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlayWhy" role="dialog" aria-modal="true" aria-labelledby="whyTitle">
+  <div class="modal">
+    <div class="modal-kicker">Why?</div>
+    <h2 id="whyTitle">Why the line moved</h2>
+    <p class="modal-sub" id="whySub"></p>
+    <div class="why-rows" id="whyRows"></div>
+    <p class="end-ghost" id="whyNote"></p>
+    <div class="modal-actions">
+      <button class="btn primary" data-close>Close</button>
     </div>
   </div>
 </div>

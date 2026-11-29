@@ -3,6 +3,7 @@
    ============================================================ */
 
 import { levelFor } from './difficulty.js';
+import { EXTRA_SCENARIOS } from './scenarios-extra.js';
 
 export const FOOD_CATEGORIES = [
   { id: 'main', label: 'Main meal' },
@@ -895,10 +896,13 @@ const SCENARIO_SOURCE = [
 /* The sourced array is the only place a number is written by hand: difficulty is
    whatever `refTir` measures. tools/measure.mjs refreshes it; the audit fails if it
    is stale, so the label cannot drift away from the engine. */
-export const SCENARIOS = SCENARIO_SOURCE.map((s) => ({ ...s, difficulty: levelFor(s.refTir) }));
+// the hand-written days first, then the later additions (two full days and the drills)
+const ALL_SOURCE = [...SCENARIO_SOURCE, ...EXTRA_SCENARIOS];
+
+export const SCENARIOS = ALL_SOURCE.map((s) => ({ ...s, difficulty: levelFor(s.refTir) }));
 
 /** The raw entries, for tools that check what was written rather than what was derived. */
-export const SCENARIO_SOURCE_RAW = SCENARIO_SOURCE;
+export const SCENARIO_SOURCE_RAW = ALL_SOURCE;
 
 export const SCENARIO_MAP = Object.fromEntries(SCENARIOS.map((s) => [s.id, s]));
 
@@ -970,6 +974,8 @@ absorption = k₂·I + k_q·Q   (g/min)</div>
     <h3>3. Glucose balance</h3>
     <div class="formula">dG/dt = EGP + absorption·k − I·ISF − exercise − renal</div>
     <p><b>EGP</b> is hepatic glucose output (balanced by basal insulin), <b>I</b> is instantaneous insulin action in U/min, <b>ISF</b> is insulin sensitivity. Below 72 mg/dL a counter-regulatory response raises EGP; above 180 the renal threshold kicks in.</p>
+    <h4>Ketones</h4>
+    <p>Above 200 mg/dL the model starts accumulating a ketone reading, in mmol/L. It is a one-way marker: a long high with a pump is what makes the strip turn, and insulin, fluid and a working site bring it down. It never feeds back into glucose, so a reading can be added or removed without changing the day.</p>
     <h3>Limits</h3>
     <p>This is a teaching model, not a dosing calculator. Real glucose also depends on sleep, hormones, absorption differences, injection sites and a hundred other things.</p>
   `,

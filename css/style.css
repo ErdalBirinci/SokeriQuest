@@ -916,3 +916,67 @@ a.icon-btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* one forecast at a time: the same swatch the line uses */
 .lg-pred.frozen i { background: repeating-linear-gradient(90deg, rgba(255, 180, 84, 0.95) 0 2px, transparent 2px 6px); }
+
+/* ---------------- why the line moved ---------------- */
+
+.why-rows { display: flex; flex-direction: column; gap: 9px; margin: 14px 0 10px; }
+.why-row { display: grid; grid-template-columns: 148px 1fr 48px; align-items: center; gap: 10px; font-size: 0.88rem; }
+.why-label { color: var(--muted); }
+.why-bar { display: block; height: 8px; border-radius: 6px; background: rgba(255, 255, 255, 0.07); overflow: hidden; }
+.why-bar i { display: block; height: 100%; border-radius: 6px; }
+.why-bar.carb i { background: #ffb454; }
+.why-bar.ins i { background: #9b8cff; }
+.why-bar.liver i { background: #ff8a5c; }
+.why-bar.move i { background: #57d9a3; }
+.why-bar.kidney i { background: #4fa9ff; }
+.why-val { text-align: right; font-variant-numeric: tabular-nums; }
+.why-val.up { color: #ffb454; }
+.why-val.down { color: #9b8cff; }
+
+/* ---------------- mistake lab ---------------- */
+
+.mistake-lab { margin-top: 28px; }
+.mistake-lab h2 { font-size: 1.1rem; margin: 0 0 4px; }
+.mistake-lab > p { color: var(--muted); font-size: 0.9rem; margin: 0 0 14px; }
+.scen-card.drill { border-style: dashed; }
+
+/* ---------------- today / next / gate ---------------- */
+
+.daily-card, .next-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 16px; margin: 0 0 12px; border-radius: 14px;
+  border: 1px solid rgba(255, 180, 84, 0.35);
+  background: rgba(255, 180, 84, 0.07);
+}
+.next-card { border-color: rgba(79, 169, 255, 0.3); background: rgba(79, 169, 255, 0.06); }
+.dc-copy h2 { font-size: 1.05rem; margin: 2px 0 2px; }
+.dc-copy p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+.dc-kicker { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: #ffb454; }
+.next-card .dc-kicker { color: #7cc0ff; }
+.gate-list { color: var(--muted); font-size: 0.9rem; line-height: 1.6; margin: 8px 0 18px 18px; }
+@media (max-width: 560px) {
+  .daily-card, .next-card { flex-direction: column; align-items: flex-start; }
+}
+
+/* ---------------- text mode ---------------- */
+
+.chart-text {
+  position: absolute; inset: 0; padding: 10px 12px; overflow: auto;
+  background: #0f1725; border-radius: 12px; font-size: 0.9rem; line-height: 1.55;
+}
+.chart-text p { margin: 0 0 8px; }
+.chart-text .ct-now { font-size: 1.02rem; }
+.chart-text .muted { color: var(--muted); }
+
+/* ---------------- the week ---------------- */
+
+.week-card {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 14px 16px; margin: 0 0 12px; border-radius: 14px;
+  border: 1px solid rgba(87, 217, 163, 0.32); background: rgba(87, 217, 163, 0.06);
+}
+.week-card .dc-kicker { color: #57d9a3; }
+#endOwnFile { display: inline-block; margin: 6px 0 4px; }
+@media (max-width: 560px) {
+  .week-card { flex-direction: column; align-items: flex-start; }
+}
