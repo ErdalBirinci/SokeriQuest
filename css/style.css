@@ -12,7 +12,7 @@
   --line-soft: rgba(255, 255, 255, 0.05);
   --ink: #e9eff8;
   --ink-2: #b9c6d8;
-  --muted: #7d8da5;
+  --muted: #8fa0b8;
   --mint: #3ee0b0;
   --mint-dim: #1c8f74;
   --amber: #ffb454;
@@ -175,6 +175,9 @@ body {
 .tiny-btn.active { color: var(--mint); border-color: rgba(62,224,176,0.3); background: rgba(62,224,176,0.08); }
 
 .chart-host { position: relative; flex: 1 1 auto; min-height: 220px; }
+/* the line can be scrubbed with a finger, but the page still scrolls vertically */
+.chart-host svg { touch-action: pan-y; }
+.chart-host svg:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; border-radius: 6px; }
 #chart { width: 100%; height: 100%; display: block; overflow: visible; }
 .chart-tip {
   position: absolute; pointer-events: none; z-index: 5;

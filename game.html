@@ -13,6 +13,7 @@
 <body>
 <a class="skip" href="#simBoard">Skip to the simulation</a>
 <div class="bg-orbs" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="visually-hidden" id="srStatus" role="status" aria-live="polite"></div>
 
 <div class="app" id="app">
 
@@ -81,7 +82,7 @@
         </div>
       </div>
       <div class="chart-host" id="chartHost">
-        <svg id="chart" preserveAspectRatio="none" role="img" aria-label="Glucose chart"></svg>
+        <svg id="chart" preserveAspectRatio="none" role="img" tabindex="0" aria-label="Glucose chart"></svg>
         <div class="chart-tip" id="chartTip" hidden></div>
       </div>
       <div class="chart-foot" id="chartFoot"></div>
@@ -174,7 +175,7 @@
 
 <!-- ============ OVERLAYS ============ -->
 
-<div class="overlay open" id="overlaySelect">
+<div class="overlay open" id="overlaySelect" role="dialog" aria-modal="true" aria-label="Choose a day">
   <div class="select-wrap">
     <div class="select-head">
       <a class="back-link" href="./index.html">← Back to home</a>
@@ -200,7 +201,7 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayIntro">
+<div class="overlay" id="overlayIntro" role="dialog" aria-modal="true" aria-labelledby="introTitle">
   <div class="modal">
     <div class="modal-kicker" id="introKicker">Scenario</div>
     <h2 id="introTitle"></h2>
@@ -213,7 +214,7 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayEvent">
+<div class="overlay" id="overlayEvent" role="dialog" aria-modal="true" aria-labelledby="eventTitle">
   <div class="modal event-modal">
     <div class="modal-kicker" id="eventKicker">Situation</div>
     <div class="event-time" id="eventTime"></div>
@@ -224,10 +225,10 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayBolus">
+<div class="overlay" id="overlayBolus" role="dialog" aria-modal="true" aria-labelledby="bolusTitle">
   <div class="modal">
     <div class="modal-kicker">Bolus insulin</div>
-    <h2>How much rapid insulin?</h2>
+    <h2 id="bolusTitle">How much rapid insulin?</h2>
 
     <div class="ins-tabs" id="insTabs"></div>
 
@@ -258,10 +259,10 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayFood">
+<div class="overlay" id="overlayFood" role="dialog" aria-modal="true" aria-labelledby="foodTitle">
   <div class="modal wide">
     <div class="modal-kicker">Carbohydrates</div>
-    <h2>What are you eating?</h2>
+    <h2 id="foodTitle">What are you eating?</h2>
     <p class="modal-sub">Glycemic index decides how fast the peak arrives — and how high it goes.</p>
     <div class="food-cats" id="foodCats"></div>
     <div class="food-grid" id="foodGrid"></div>
@@ -279,7 +280,7 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayBasal">
+<div class="overlay" id="overlayBasal" role="dialog" aria-modal="true" aria-labelledby="basalTitle">
   <div class="modal">
     <div class="modal-kicker">Basal</div>
     <h2 id="basalTitle">Temporary basal rate</h2>
@@ -319,10 +320,10 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayInfo">
+<div class="overlay" id="overlayInfo" role="dialog" aria-modal="true" aria-labelledby="infoTitle">
   <div class="modal wide">
     <div class="modal-kicker">Guide</div>
-    <h2>The physiology behind the model</h2>
+    <h2 id="infoTitle">The physiology behind the model</h2>
     <div class="info-tabs" id="infoTabs">
       <button data-tab="ins" class="active">Insulin</button>
       <button data-tab="carb">Carbohydrates</button>
@@ -336,7 +337,7 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayEnd">
+<div class="overlay" id="overlayEnd" role="dialog" aria-modal="true" aria-labelledby="endTitle">
   <div class="modal wide end-modal">
     <div class="modal-kicker">Day complete</div>
     <div class="end-top">
@@ -383,7 +384,7 @@
   </div>
 </div>
 
-<div class="overlay" id="overlayWhatIf">
+<div class="overlay" id="overlayWhatIf" role="dialog" aria-modal="true" aria-labelledby="whatIfTitle">
   <div class="modal wide">
     <div class="modal-kicker">What if</div>
     <h2 id="whatIfTitle">Another choice</h2>

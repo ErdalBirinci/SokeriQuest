@@ -33,8 +33,34 @@ const phaseOf = (min) => {
 const giClass = (gi) => (gi >= 70 ? 'high' : gi >= 56 ? 'mid' : 'low');
 const giLabel = (gi) => (gi >= 70 ? 'high GI' : gi >= 56 ? 'medium GI' : 'low GI');
 
-const open = (id) => $(id).classList.add('open');
-const close = (id) => $(id).classList.remove('open');
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])';
+
+// A dialog takes focus when it opens, gives it back when it closes, and hides the
+// rest of the page from the keyboard and the screen reader while it is up.
+let dialogReturn = null;
+
+const open = (id) => {
+  const el = $(id);
+  if (!el) return;
+  if (!dialogReturn) dialogReturn = document.activeElement;
+  el.classList.add('open');
+  el.inert = false;
+  const first = el.querySelector('[data-autofocus]') || el.querySelector(FOCUSABLE);
+  requestAnimationFrame(() => {
+    if (el.classList.contains('open') && first) first.focus({ preventScroll: true });
+  });
+};
+
+const close = (id) => {
+  const el = $(id);
+  if (!el) return;
+  const wasOpen = el.classList.contains('open');
+  el.classList.remove('open');
+  el.inert = true;
+  if (!wasOpen || !dialogReturn || !document.contains(dialogReturn)) return;
+  try { dialogReturn.focus({ preventScroll: true }); } catch { /* detached node */ }
+  dialogReturn = null;
+};
 
 // the first three minutes, shown once per browser
 const COACH_KEY = 'sq:coach';
@@ -63,6 +89,7 @@ export class UI {
   }
 
   init() {
+    document.querySelectorAll('.overlay').forEach((el) => { el.inert = !el.classList.contains('open'); });
     this.chart = new GlucoseChart($('chart'), $('chartTip'));
     this.buildScenarioCards();
     this.buildFoodGrid();
@@ -327,6 +354,19 @@ export class UI {
       this.showSelect();
     });
 
+    // focus stays inside the dialog that is up
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab') return;
+      const top = [...document.querySelectorAll('.overlay.open')].pop();
+      if (!top) return;
+      const items = [...top.querySelectorAll(FOCUSABLE)].filter((n) => n.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    });
+
     // keyboard
     window.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea')) return;
@@ -338,6 +378,16 @@ export class UI {
       if (e.code === 'Space' && !e.target.closest('button, a, input, [role="button"]')) {
         e.preventDefault();
         this.togglePause();
+        return;
+      }
+      // a situation is a question: answer it with the number keys
+      if ($('overlayEvent').classList.contains('open') && /^[1-9]$/.test(e.key)) {
+        const btn = $('eventOptions').querySelectorAll('button')[Number(e.key) - 1];
+        if (btn) { e.preventDefault(); btn.click(); }
+        return;
+      }
+      if ($('overlayEnd').classList.contains('open') && (e.key === 'r' || e.key === 'R')) {
+        $('endRetry').click();
         return;
       }
       if (anyAction || !this.game.state) return;
@@ -945,6 +995,17 @@ export class UI {
         <span>Average <b>${avg}</b> mg/dL</span><span class="foot-sep"></span>
         <span>Active insulin <b>${iobV.toFixed(1)} U</b></span><span class="foot-sep"></span>
         <span>Absorption <b>${(actCarb * 60).toFixed(1)} g/h</b></span>`;
+    }
+
+    // A polite summary every five simulated minutes: enough to follow the day
+    // with a screen reader, not so often that it talks over the player.
+    if (st.t - (this.lastSpoken ?? -99) >= 5) {
+      this.lastSpoken = st.t;
+      const status = $('srStatus');
+      if (status) {
+        status.textContent = `${fmt(clockMin)}. ${Math.round(st.g)} mg/dL, ${tr.label.toLowerCase()}. `
+          + `${iobV.toFixed(1)} units of insulin on board, ${Math.round(cobV)} grams of carbs. Score ${score}.`;
+      }
     }
   }
 }
