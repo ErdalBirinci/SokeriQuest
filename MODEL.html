@@ -1,0 +1,190 @@
+<!doctype html>
+<!-- Generated from MODEL.md so this URL keeps working off the Jekyll builder.
+     Regenerate it (marked -i MODEL.md -o /tmp/body.html, then this wrapper) when
+     the markdown changes. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The glucose model</title>
+    <style>
+      :root { color-scheme: light; }
+      body { margin: 0; background: #fbfbfa; color: #1b1d1f;
+        font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; }
+      main { max-width: 46rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+      h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 1.5rem; }
+      h2 { font-size: 1.25rem; margin: 2.2rem 0 0.75rem; }
+      h3 { font-size: 1.05rem; margin: 1.6rem 0 0.5rem; }
+      p, li { max-width: 68ch; }
+      a { color: #0f6b5c; }
+      table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
+      th, td { border: 1px solid #d8d8d2; padding: 0.45rem 0.6rem; text-align: left; vertical-align: top; }
+      th { background: #f1f1ec; }
+      code { background: #f1f1ec; border-radius: 4px; padding: 0.1rem 0.3rem; font-size: 0.9em; }
+      pre { background: #f1f1ec; border-radius: 8px; padding: 1rem; overflow: auto; }
+      pre code { background: none; padding: 0; }
+      footer { margin-top: 3rem; border-top: 1px solid #e3e3dd; padding-top: 1rem;
+        font-size: 0.85rem; color: #5b6165; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>The glucose model</h1>
+      <p>SokeriQuest is a teaching model, not a therapy tool. This document records what the
+      engine actually computes, which assumptions it makes, and where those assumptions
+      stop being true. Every number below is implemented in <code>js/model.js</code> and covered by
+      <code>tests/model.test.mjs</code>.</p>
+      <h2>What is simulated</h2>
+      <p>One day = 1,440 one-minute steps. Each step integrates glucose from four terms:</p>
+      <pre><code>dg/dt = EGP + carbAbsorption × carbGain − insulinAction × ISF × sensitivity − exerciseUptake − renalLoss
+      </code></pre>
+      <table>
+      <thead>
+      <tr>
+      <th>Term</th>
+      <th>Meaning</th>
+      <th>Where it lives</th>
+      </tr>
+      </thead>
+      <tbody><tr>
+      <td><code>EGP</code></td>
+      <td>hepatic glucose output, plus a counter-regulatory rise below 72 mg/dL</td>
+      <td><code>computeRates</code></td>
+      </tr>
+      <tr>
+      <td><code>carbAbsorption</code></td>
+      <td>g/min leaving a three-compartment gut model</td>
+      <td><code>substep</code>, <code>mealKinetics</code></td>
+      </tr>
+      <tr>
+      <td><code>insulinAction</code></td>
+      <td>U/min from every active dose and the basal rate</td>
+      <td><code>insulinActivity</code></td>
+      </tr>
+      <tr>
+      <td><code>exerciseUptake</code></td>
+      <td>muscle uptake, stronger when insulin is present</td>
+      <td><code>computeRates</code></td>
+      </tr>
+      <tr>
+      <td><code>renalLoss</code></td>
+      <td>glucose spilling above 180 mg/dL</td>
+      <td><code>computeRates</code></td>
+      </tr>
+      </tbody></table>
+      <p>Glucose is clamped to 25–600 mg/dL. The step is 0.5 minutes, and one sample per
+      minute is recorded for the chart, the score and the debrief.</p>
+      <h2>Insulin</h2>
+      <p>Each insulin is a normalised action curve with an onset, a peak and a duration:</p>
+      <ul>
+      <li><strong>Rapid analogues</strong> rise on a smoothstep to <code>peak</code>, then decay linearly to zero at
+      <code>duration</code>. Area is normalised to 1, so 1 U always delivers exactly 1 U of action
+      spread over its curve.</li>
+      <li><strong>Basal insulins</strong> are flat: a 150-minute ramp in, a long plateau, then a ramp out.
+      They have no peak by design, which is the point the scenarios try to teach.</li>
+      </ul>
+      <table>
+      <thead>
+      <tr>
+      <th>Insulin</th>
+      <th>Onset</th>
+      <th>Peak</th>
+      <th>Duration</th>
+      </tr>
+      </thead>
+      <tbody><tr>
+      <td>Aspart</td>
+      <td>15 min</td>
+      <td>70 min</td>
+      <td>300 min</td>
+      </tr>
+      <tr>
+      <td>Lispro</td>
+      <td>15 min</td>
+      <td>80 min</td>
+      <td>320 min</td>
+      </tr>
+      <tr>
+      <td>Fiasp</td>
+      <td>8 min</td>
+      <td>50 min</td>
+      <td>260 min</td>
+      </tr>
+      <tr>
+      <td>Glargine</td>
+      <td>90 min</td>
+      <td>flat</td>
+      <td>~1,400 min</td>
+      </tr>
+      <tr>
+      <td>Detemir</td>
+      <td>80 min</td>
+      <td>flat</td>
+      <td>~1,000 min</td>
+      </tr>
+      </tbody></table>
+      <p><code>fractionUsed(ins, t)</code> is the integral of that curve, and insulin on board is
+      <code>units × (1 − fractionUsed)</code> summed over rapid doses. A 1 U aspart bolus therefore
+      leaves roughly half of its effect for after the second hour — the single number the
+      &quot;stacking&quot; lesson depends on.</p>
+      <p><strong>Simplification:</strong> one curve per insulin, no injection-site or absorption
+      variability, no diurnal variation in insulin sensitivity.</p>
+      <h2>Carbohydrate</h2>
+      <p>A meal is split into three compartments:</p>
+      <ol>
+      <li><strong>quick</strong> — already-digested sugar (75% for rescue carbs, 50% for liquids, 15% for
+      solid food), absorbed at <code>kq = 0.085/min</code>.</li>
+      <li><strong>stomach</strong> — empties at <code>k1</code>, which falls as fat and protein rise:
+      <code>k1 = 0.045 × (1 + fat/20 + protein/40)^-1.32</code>.</li>
+      <li><strong>intestine</strong> — absorbed at <code>k2 = (0.006 + 0.00066 × GI) × (0.8 + 0.2 × gastricFactor)</code>.</li>
+      </ol>
+      <p>This is what makes a pizza arrive twice and a glucose tablet arrive in ten minutes.
+      <code>mealPeakMinutes(food)</code> returns the model&#39;s own time-to-peak and is shown in the food
+      picker so the player can see the assumption instead of guessing it.</p>
+      <p><strong>Simplification:</strong> no fibre-specific term beyond GI, no protein gluconeogenesis
+      after the meal window, no gastric emptying delay for very high-fat meals beyond <code>k1</code>.</p>
+      <h2>Basal, stress, illness, exercise</h2>
+      <ul>
+      <li>The pump delivers <code>basalRate/60</code> U/min with a 45-minute first-order lag, which is
+      why a temporary basal of 0% takes a couple of hours to bite.</li>
+      <li>Injection scenarios start with a glargine dose placed 150 minutes before the clock,
+      so the day begins with basal already on board. In those scenarios the pump infusion
+      is <strong>zero</strong> and stays zero: the glargine curve is the whole basal supply. Running
+      both would silently double the background insulin — the sick-day scenario used to
+      drift into a ten-hour low because of exactly that, which is how the audit caught it.</li>
+      <li>The two basal mechanisms are therefore exclusive, and <code>basalMode</code> travels with the
+      profile (<code>pump</code> or <code>injection</code>) so the model, the UI and the tests agree on which
+      one is active.</li>
+      <li>Effects are timed windows: <code>egp</code> adds glucose output (stress, illness), <code>sens</code>
+      multiplies insulin sensitivity (illness, steroid-like states), <code>exercise</code> adds
+      muscle uptake that scales with how much insulin is active.</li>
+      <li>Below 72 mg/dL the model adds a counter-regulatory <code>EGP</code> term that grows as glucose
+      falls, and a stronger one below 54. This is why a treated low recovers on its own
+      and an untreated one still bottoms out.</li>
+      </ul>
+      <p><strong>Simplification:</strong> no glucagon physiology, no ketones, no dehydration, no
+      gastrointestinal symptoms. &quot;Sick day&quot; is a glucose phenomenon here, nothing more.</p>
+      <h2>What the model deliberately does not claim</h2>
+      <ul>
+      <li>It is <strong>not</strong> a dosing calculator. <code>ISF</code> and <code>ICR</code> are scenario constants; real
+      ratios move with time of day, activity, illness and site rotation.</li>
+      <li>It does <strong>not</strong> predict an individual&#39;s glucose. Two people with the same numbers
+      would not have the same day.</li>
+      <li>It does <strong>not</strong> include insulin pens vs pumps beyond the basal mechanism, CGM lag
+      (5–15 minutes), or sensor error.</li>
+      </ul>
+      <h2>Checks</h2>
+      <p><code>npm test</code> runs the suite: curve shape, monotonic IOB, basal steady state (both modes),
+      meal absorption, prediction isolation, scoring bounds, determinism, a reference-day
+      audit that every scenario is winnable and never dips into severe lows, the causal-low
+      prose, share-link round trips, and the content validator.</p>
+      <p><code>npm run audit</code> prints the per-scenario numbers, <code>npm run validate</code> checks the
+      hand-written scenario data.</p>
+      <p>Held to two standards per scenario: safety (no severe lows, at most two hours below 70
+      in a well-played day) and range (time in range above a difficulty-scaled floor). A sick
+      day that lands at 58% in range with no lows is an honest lesson; a scenario with four
+      hours of lows is a bug.</p>
+      <footer>Source document: <a href="./MODEL.md">MODEL.md</a></footer>
+    </main>
+  </body>
+</html>
