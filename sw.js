@@ -2,7 +2,7 @@
    everything else is cache-first because the assets are content-stable. */
 
 // bump on release: the cache name is the version
-const CACHE = 'sokeriquest-v33';
+const CACHE = 'sokeriquest-v34';
 
 // A page is cached under its path alone: cache-busting query strings (?v=2,
 // ?shared=1) must not create separate entries for the same page.
@@ -61,6 +61,12 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+/** True for the app code: the unhashed scripts and stylesheets in SHELL. */
+const codePath = (req) => {
+  const { pathname } = new URL(req.url);
+  return pathname.includes('/js/') || pathname.includes('/css/');
+};
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
@@ -78,6 +84,24 @@ self.addEventListener('fetch', (event) => {
           return res;
         })
         .catch(() => caches.match(pageKey(req)).then((hit) => hit || caches.match('./game.html'))),
+    );
+    return;
+  }
+
+  // The scripts and stylesheets are not fingerprinted, so a cached copy would
+  // run one release behind the HTML that asks for it. They are fetched fresh on
+  // every load and only read from the cache when the network is gone.
+  if (codePath(req)) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req).then((hit) => hit || Response.error())),
     );
     return;
   }
