@@ -17,7 +17,7 @@ import { bodyLines, meanOf } from './variants.js';
 import { uncertaintyBand } from './uncertainty.js';
 import { checkTimes, lastReading, readingsAt, trendSentence } from './blind.js';
 import { hideGrams, mealDoses } from './carbs.js';
-import { recordSkills } from './skills.js';
+import { drillFor, loadSkills, recordSkills, weakestSkill } from './skills.js';
 import { protocolReview } from './protocol.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
@@ -126,6 +126,8 @@ export class UI {
       if (document.hidden) saveDayProgress(this.game);
     });
     window.addEventListener('pagehide', () => saveDayProgress(this.game));
+    // the debrief charts are drawn in pixels, so they are drawn again on resize
+    window.addEventListener('resize', () => this.redrawDebrief());
 
     // a challenge link carries a time-in-range target with it
     const target = Number(new URLSearchParams(location.search).get('target')) || 0;
@@ -214,12 +216,20 @@ export class UI {
       const unplayed = pool.filter((s) => !played.has(s.id));
       const byFit = (a, b) => Math.abs(a.difficulty - wantLevel) - Math.abs(b.difficulty - wantLevel);
       const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
+      // the habit that keeps slipping outranks the difficulty fit: a day already
+      // met is still the right next day when it is the one the ledger names
+      const weak = weakestSkill(loadSkills());
+      const drill = weak && drillFor(weak.id) ? SCENARIO_MAP[drillFor(weak.id)] : null;
       next.hidden = false;
       shown += 1;
-      next.innerHTML = `<span class="si-k">Next for you</span>
-        <b>${pick.icon} ${pick.title}</b>
-        <small>last ${recent.length === 1 ? 'day' : `${recent.length} days`} ${avg}% · pitched at ${pick.refTir}%</small>`;
-      next.onclick = () => this.openIntro(pick.id);
+      next.innerHTML = drill
+        ? `<span class="si-k">Next for you</span>
+          <b>${drill.icon} ${drill.title}</b>
+          <small>${weak.label} slipped on ${weak.count} of ${weak.days} days</small>`
+        : `<span class="si-k">Next for you</span>
+          <b>${pick.icon} ${pick.title}</b>
+          <small>last ${recent.length === 1 ? 'day' : `${recent.length} days`} ${avg}% · pitched at ${pick.refTir}%</small>`;
+      next.onclick = () => this.openIntro(drill ? drill.id : pick.id);
     } else {
       next.hidden = true;
     }
@@ -426,8 +436,6 @@ export class UI {
     });
     $('resumeDrop').addEventListener('click', () => {
       clearDayProgress();
-    // the ledger remembers which habit this day tested, in this browser only
-    if (!res.shared) recordSkills(res);
       this.saved = null;
       $('resume').hidden = true;
     });
@@ -1110,6 +1118,8 @@ export class UI {
 
     this.lastEnd = res;
     clearDayProgress();
+    // the ledger remembers which habit this day tested, in this browser only
+    if (!res.shared) recordSkills(res);
 
     // a week day hands over to the next one; anything else hides the button
     $('endOwnWrap').hidden = false;
@@ -1185,6 +1195,9 @@ export class UI {
     this.renderUncertainty(res);
     this.renderProtocol(res);
 
+    // what the debrief has drawn, so a resized window can draw it again
+    this.debrief = { res, ghost, band: null, bodies: null, own: null, days: null };
+
     open('overlayEnd');
     requestAnimationFrame(() => {
       drawDayChart($('endChart'), res.series, res.scenario.duration, res.scenario.startMin, ghost);
@@ -1230,10 +1243,12 @@ export class UI {
         : '';
       if (!aligned.series.length) {
         note.textContent = `${s.count} readings were found, but none fall inside this scenario's window (${fmt(res.scenario.startMin)} to ${fmt(res.scenario.startMin + res.scenario.duration)}). A day from another time of day cannot be lined up with this one.${unitNote}${skipped}`;
+        if (this.debrief) this.debrief.own = null;
         $('endOwnChart').innerHTML = '';
         return;
       }
       note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. ${where}${dropped}${unitNote}${skipped} Nothing was uploaded or saved.`;
+      if (this.debrief) this.debrief.own = aligned.series;
       requestAnimationFrame(() => {
         drawDayChart($('endOwnChart'), res.series, res.scenario.duration, res.scenario.startMin, aligned.series);
       });
@@ -1264,10 +1279,26 @@ export class UI {
       <div class="end-stat"><span>Estimated A1c (GMI)</span><b>${m.gmi}<small>%</small></b></div>`;
   }
 
+  /** A window that changed width needs the debrief drawn again, not stretched. */
+  redrawDebrief() {
+    const d = this.debrief;
+    if (!d || !$('overlayEnd').classList.contains('open')) return;
+    clearTimeout(this.debriefTimer);
+    this.debriefTimer = setTimeout(() => {
+      const sc = d.res.scenario;
+      drawDayChart($('endChart'), d.res.series, sc.duration, sc.startMin, d.ghost);
+      if (d.band) drawDayChart($('endBandChart'), d.res.series, sc.duration, sc.startMin, null, [], d.band);
+      if (d.bodies) drawDayChart($('endBodiesChart'), d.res.series, sc.duration, sc.startMin, null, d.bodies);
+      if (d.own) drawDayChart($('endOwnChart'), d.res.series, sc.duration, sc.startMin, d.own);
+      if (d.days && d.days.length) drawAgp($('endAgp'), d.days);
+    }, 120);
+  }
+
   renderAgp(res) {
     if (res.shared) return; // a replayed day must not be stored twice
     const days = saveDay(res.scenario.id, res.series, res.scenario.startMin);
     if (!days.length) return;
+    if (this.debrief) this.debrief.days = days;
     $('endAgpWrap').hidden = false;
     $('endAgpNote').textContent = `${days.length} day${days.length > 1 ? 's' : ''} saved in this browser — the band is the middle 50% of readings, the line is the median, by time of day.`;
     drawAgp($('endAgp'), days);
@@ -1317,6 +1348,7 @@ export class UI {
       const lines = bodyLines(res.scenario, res.actions);
       if (!lines.length) { note.textContent = 'This day cannot be replayed.'; return; }
       btn.classList.add('active');
+      if (this.debrief) this.debrief.bodies = lines;
       drawDayChart(svg, res.series, res.scenario.duration, res.scenario.startMin, null, lines);
       const sensitive = lines.find((l) => l.id === 'sensitive');
       const resistant = lines.find((l) => l.id === 'resistant');
@@ -1351,7 +1383,7 @@ export class UI {
       return;
     }
     list.innerHTML = rows.slice(0, 5).join('');
-    note.textContent = `${rows.length} decision${rows.length === 1 ? '' : 's'} differ from the careful day. Both are legitimate choices; the debrief just shows what the other one did.`;
+    note.textContent = `${rows.length} decision${rows.length === 1 ? ' differs' : 's differ'} from the careful day. ${rows.length === 1 ? 'Both are' : 'All are'} legitimate choices; the debrief just shows what the careful day did.`;
   }
 
   /* How much of the shape survives when the two unknowns move. */
@@ -1370,6 +1402,7 @@ export class UI {
       const band = uncertaintyBand(res.scenario, res.actions);
       if (!band) { note.textContent = 'This day cannot be replayed.'; return; }
       btn.classList.add('active');
+      if (this.debrief) this.debrief.band = band.band;
       drawDayChart(svg, res.series, res.scenario.duration, res.scenario.startMin, null, [], band.band);
       const widths = band.band.map((p) => p.hi - p.lo);
       const width = Math.round(widths.reduce((a, b) => a + b, 0) / widths.length);
