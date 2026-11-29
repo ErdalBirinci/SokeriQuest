@@ -2,7 +2,16 @@
    everything else is cache-first because the assets are content-stable. */
 
 // bump on release: the cache name is the version
-const CACHE = 'sokeriquest-v32';
+const CACHE = 'sokeriquest-v33';
+
+// A page is cached under its path alone: cache-busting query strings (?v=2,
+// ?shared=1) must not create separate entries for the same page.
+const pageKey = (req) => {
+  const url = new URL(req.url);
+  url.search = '';
+  url.hash = '';
+  return url.href;
+};
 
 const SHELL = [
   './',
@@ -60,11 +69,15 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
+          // Only a real page may become the offline copy for this route: a 404
+          // or an error page served later from the cache would look like the page.
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(pageKey(req), copy));
+          }
           return res;
         })
-        .catch(() => caches.match(req).then((hit) => hit || caches.match('./game.html'))),
+        .catch(() => caches.match(pageKey(req)).then((hit) => hit || caches.match('./game.html'))),
     );
     return;
   }
