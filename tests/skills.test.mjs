@@ -104,13 +104,15 @@ test('a habit that stopped slipping ages out of the ledger', () => {
   const store = memory();
   for (let i = 0; i < 3; i += 1) recordSkills(lateDay, store);
   assert.equal(weakestSkill(loadSkills(store)).id, 'timing');
-  // clean days fill the window: the three slips stay until they slide off its start
-  for (let i = 0; i < 7; i += 1) recordSkills(cleanDay, store);
+  // clean days fill the window: the three slips stay while they are still inside it
+  for (let i = 0; i < SKILL_WINDOW - 3; i += 1) recordSkills(cleanDay, store);
   assert.equal(loadSkills(store).days, SKILL_WINDOW);
   assert.deepEqual(loadSkills(store).counts, { timing: 3 });
-  assert.equal(weakestSkill(loadSkills(store)).rate, 0.3);
-  // two more clean days and only one old slip is still inside the window
-  for (let i = 0; i < 2; i += 1) recordSkills(cleanDay, store);
+  assert.equal(weakestSkill(loadSkills(store)).rate, 3 / SKILL_WINDOW);
+  // then one clean day per old slip pushes them out, oldest first
+  recordSkills(cleanDay, store);
+  assert.deepEqual(loadSkills(store).counts, { timing: 2 });
+  recordSkills(cleanDay, store);
   assert.deepEqual(loadSkills(store).counts, { timing: 1 });
   // a window of clean days leaves nothing to name, so the strip offers the fit again
   recordSkills(cleanDay, store);
@@ -121,19 +123,19 @@ test('a habit that stopped slipping ages out of the ledger', () => {
 
 test('the recent days outrank a habit that slipped more often, once, long ago', () => {
   const store = memory();
-  // six late days: the biggest total the ledger will ever hold for one habit
-  for (let i = 0; i < 6; i += 1) recordSkills(lateDay, store);
-  // then a run where timing is mostly answered and stacking slips five times
+  // eight late days: a lifetime total the window will never show again
+  for (let i = 0; i < 8; i += 1) recordSkills(lateDay, store);
+  // then a run where timing is mostly answered and stacking slips four times
+  for (let i = 0; i < 4; i += 1) recordSkills(stackDay, store);
   recordSkills(lateDay, store);
-  for (let i = 0; i < 5; i += 1) recordSkills(stackDay, store);
-  for (let i = 0; i < 4; i += 1) recordSkills(cleanDay, store);
+  for (let i = 0; i < 2; i += 1) recordSkills(cleanDay, store);
   const state = loadSkills(store);
-  // lifetime totals would still favour timing 7 to 5; the window sees 1 against 5
+  // lifetime totals favour timing 9 to 4; the window sees 1 against 4
   assert.equal(state.days, SKILL_WINDOW);
-  assert.deepEqual(state.counts, { timing: 1, stacking: 5 });
+  assert.deepEqual(state.counts, { stacking: 4, timing: 1 });
   assert.deepEqual(nextDay(state, 'lateDinner'), {
     id: 'microStacking',
-    why: { label: 'counting insulin on board', count: 5, days: SKILL_WINDOW },
+    why: { label: 'counting insulin on board', count: 4, days: SKILL_WINDOW },
   });
 });
 
@@ -141,12 +143,15 @@ test('a ledger saved before the window keeps its rate inside the window', () => 
   const store = memory();
   store.setItem('sq:skills', JSON.stringify({ days: 6, counts: { timing: 4 } }));
   const kept = loadSkills(store);
-  assert.equal(kept.days, 6);
+  assert.equal(kept.days, Math.min(6, SKILL_WINDOW));
   assert.equal(kept.counts.timing, 4);
   assert.equal(weakestSkill(kept).label, 'bolus timing');
   // a long history is read over its most recent window, not its whole length
   store.setItem('sq:skills', JSON.stringify({ days: 40, counts: { timing: 20, lows: 4 } }));
   const older = loadSkills(store);
   assert.equal(older.days, SKILL_WINDOW);
-  assert.deepEqual(older.counts, { timing: 5, lows: 1 });
+  assert.deepEqual(older.counts, {
+    timing: Math.round((20 * SKILL_WINDOW) / 40),
+    lows: Math.round((4 * SKILL_WINDOW) / 40),
+  });
 });
