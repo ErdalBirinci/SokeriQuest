@@ -1170,15 +1170,20 @@ export class UI {
       const where = parsed.startMin === null
         ? 'No timestamps in the file, so the dashed line starts where this scenario starts: the shape is comparable, the time of day is not.'
         : `Placed on the same clock: the file starts at ${fmt(parsed.startMin)}.`;
-      if (!aligned.series.length) {
-        note.textContent = `${s.count} readings were found, but none fall inside this scenario's window (${fmt(res.scenario.startMin)} to ${fmt(res.scenario.startMin + res.scenario.duration)}). A day from another time of day cannot be lined up with this one.`;
-        $('endOwnChart').innerHTML = '';
-        return;
-      }
+      // a partly readable file is still a file: say how much of it could not be read
+      const skipped = parsed.skipped
+        ? ` ${parsed.skipped} row${parsed.skipped === 1 ? '' : 's'} had no readable glucose value and were skipped.`
+        : '';
+      const unitNote = parsed.unit === 'mmol/L' ? ' Values were read as mmol/L and converted to mg/dL.' : '';
       const dropped = aligned.dropped
         ? ` ${aligned.dropped} readings outside this scenario's window were left out.`
         : '';
-      note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. ${where}${dropped} Nothing was uploaded or saved.`;
+      if (!aligned.series.length) {
+        note.textContent = `${s.count} readings were found, but none fall inside this scenario's window (${fmt(res.scenario.startMin)} to ${fmt(res.scenario.startMin + res.scenario.duration)}). A day from another time of day cannot be lined up with this one.${unitNote}${skipped}`;
+        $('endOwnChart').innerHTML = '';
+        return;
+      }
+      note.textContent = `${s.count} readings over ${s.hours} h, from the "${parsed.column}" column: ${s.tir}% in range, ${s.low}% below 70, ${s.high}% above 180, average ${s.avg} mg/dL. ${where}${dropped}${unitNote}${skipped} Nothing was uploaded or saved.`;
       requestAnimationFrame(() => {
         drawDayChart($('endOwnChart'), res.series, res.scenario.duration, res.scenario.startMin, aligned.series);
       });
