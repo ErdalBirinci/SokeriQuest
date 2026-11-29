@@ -87,7 +87,10 @@ A difficulty number is a promise about the day, so the reference player measures
 | 5 | below 78% |
 
 Each scenario carries `refTir`, the measured result, and the scenario card shows it next
-to the pips. Add a scenario, then run `npm run audit`: it prints the measurement, says
+to the pips. The copy may not argue with the measurement: `tag`, `subtitle` and `blurb`
+are checked for severity words ("advanced", "expert", "easy"…), because a card that says
+"Advanced" beside two pips is two different claims about the same day. Name the
+mechanism instead — "Pizza effect", "Alcohol", "Pump failure". Add a scenario, then run `npm run audit`: it prints the measurement, says
 which band it falls in, and fails if `difficulty` or `refTir` in `js/data.js` disagrees
 with the engine. Set the two numbers to what the audit measured — never to what the day
 was meant to feel like. If the day lands easier than you intended, make the day harder;

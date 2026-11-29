@@ -18,6 +18,8 @@ const EFFECT_TYPES = new Set(['sens', 'egp', 'exercise']);
 const KINDS = new Set(['meal', 'moment', 'predict']);
 const FORECASTS = new Set(['low', 'range', 'high']);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
+// words that assert how hard a day is; the measurement already says that
+const SEVERITY_WORDS = /\b(advanced|expert|hardest|easiest|brutal|difficult|challenging|easy)\b/i;
 
 function checkScenario(sc, problems) {
   const at = (msg) => problems.push(`${sc.id}: ${msg}`);
@@ -26,6 +28,14 @@ function checkScenario(sc, problems) {
   if (typeof sc.icon !== 'string' || !sc.icon) at('missing icon');
   if (typeof sc.tag !== 'string' || !sc.tag) at('missing tag');
   if (!Number.isInteger(sc.difficulty) || sc.difficulty < 1 || sc.difficulty > 5) at('difficulty must be 1–5');
+  // difficulty is measured, so the card may not argue with it: a tag or blurb
+  // that calls a day "advanced" can contradict two pips on the same card
+  for (const [field, text] of Object.entries({ tag: sc.tag, subtitle: sc.subtitle, blurb: sc.blurb })) {
+    if (!text) at(`${field} is empty`);
+    else if (SEVERITY_WORDS.test(text)) {
+      at(`${field} claims a difficulty ("${text}"): the pips are measured, the copy should name the mechanism`);
+    }
+  }
   // difficulty is earned from the reference player's result, not chosen; the
   // audit re-measures it, this only catches a half-edited label
   if (!Number.isInteger(sc.refTir) || sc.refTir < 0 || sc.refTir > 100) at('refTir must be 0–100');

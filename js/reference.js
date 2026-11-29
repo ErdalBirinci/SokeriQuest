@@ -108,9 +108,14 @@ export function playReferenceDay(scenario) {
     if (soon && soon.kind === 'meal') {
       dose(mealDose(carbsOf(plan.get(soon.id) || chooseOption(soon))));
       preBolused.add(soon.id);
-    } else if (t % 5 === 0 && game.state.g < 80 && cob(game.state) < 6
-      && t - lastRescue > 45 && glucoseRate(game.state, game.profile) < 0.2) {
-      // a careful player treats a low instead of watching it reach 54
+    } else if (t % 5 === 0 && cob(game.state) < 6 && t - lastRescue > 20
+      && glucoseRate(game.state, game.profile) < 0.2
+      && (game.state.g < 85 || (game.state.g < 115 && glucoseRate(game.state, game.profile) < -0.6))) {
+      // two cases, both careful: already low, or 110 and falling fast — with a
+      // steep slope a level that looks fine now is a low thirty minutes later
+      // a careful player treats a low early and rechecks: 12 g now, another 12 g
+      // in twenty-five minutes if the line is still falling, which is what keeps
+      // a night with alcohol on board from reaching 54
       game.eat([{ food: 'glukozTablet' }]);
       lastRescue = t;
     } else if (t % 20 === 0 && game.state.g > 170 && iob(game.state) < 0.6 && cob(game.state) < 12
