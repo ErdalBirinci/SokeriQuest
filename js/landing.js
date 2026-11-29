@@ -265,7 +265,7 @@ if (ledger) {
   if (weak) {
     const drill = drillFor(weak.id) ? SCENARIOS.find((s) => s.id === drillFor(weak.id)) : null;
     ledger.innerHTML = `Across ${weak.days} days played in this browser, <b>${weak.label}</b> is the habit that slips most: ${weak.count} of ${weak.days} days.`
-      + (drill ? ` The mistake lab has <a href="game.html">a four-hour drill for it: ${drill.title}</a>.` : '');
+      + (drill ? ` The mistake lab has <a href="game.html?scenario=${drill.id}">a four-hour drill for it: ${drill.title}</a>.` : '');
     ledger.hidden = false;
   }
 }
