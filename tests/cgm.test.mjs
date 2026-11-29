@@ -210,3 +210,140 @@ test('one timestamped row is enough to keep the clock', () => {
   assert.equal(aligned.anchored, true);
   assert.equal(aligned.offset, 55);
 });
+
+/* Real exports differ in date order, decimal mark, unit and honesty. Each of
+   these is a file shape seen in the wild, and a shape the parser used to get
+   wrong or give up on. */
+
+const usMonthFirst = `Timestamp (MM/DD/YYYY),Glucose Value (mg/dL)
+11/28/2026 07:02:00 AM,112
+11/28/2026 07:07:00 AM,118
+11/28/2026 07:12:00 AM,124
+11/28/2026 07:17:00 AM,131
+11/28/2026 07:22:00 AM,138
+11/28/2026 07:27:00 AM,146
+11/28/2026 07:32:00 AM,155
+11/28/2026 07:37:00 AM,162
+11/28/2026 07:42:00 AM,170
+`;
+
+const yearFirst = `Timestamp,Glucose Value (mg/dL)
+2026/11/28 07:02,112
+2026/11/28 07:07,118
+2026/11/28 07:12,124
+2026/11/28 07:17,131
+2026/11/28 07:22,138
+2026/11/28 07:27,146
+2026/11/28 07:32,155
+2026/11/28 07:37,162
+`;
+
+const decimalComma = `"Timestamp","Glucose Value (mg/dL)"
+"2026-11-28 07:02:00","112,5"
+"2026-11-28 07:07:00","118,4"
+"2026-11-28 07:12:00","124,2"
+"2026-11-28 07:17:00","131,0"
+"2026-11-28 07:22:00","138,6"
+"2026-11-28 07:27:00","146,1"
+"2026-11-28 07:32:00","155,8"
+"2026-11-28 07:37:00","162,3"
+`;
+
+const mmolFile = `Device;Serial Number;Device Timestamp;Record Type;Historic Glucose mmol/L
+0;ABC;28-11-2026 07:00;0;5,6
+0;ABC;28-11-2026 07:15;0;6,2
+0;ABC;28-11-2026 07:30;0;6,8
+0;ABC;28-11-2026 07:45;0;7,1
+0;ABC;28-11-2026 08:00;0;7,4
+0;ABC;28-11-2026 08:15;0;7,0
+0;ABC;28-11-2026 08:30;0;6,5
+0;ABC;28-11-2026 08:45;0;6,0
+`;
+
+const brokenRows = `Timestamp,Glucose Value (mg/dL)
+2026-11-28 07:00:00,112
+2026-11-28 07:05:00,n/a
+2026-11-28 07:10:00,118
+2026-11-28 07:15:00,
+2026-11-28 07:20:00,9999
+2026-11-28 07:25:00,124
+2026-11-28 07:30:00,131
+2026-11-28 07:35:00,138
+2026-11-28 07:40:00,146
+2026-11-28 07:45:00,155
+2026-11-28 07:50:00,162
+2026-11-28 07:55:00,170
+2026-11-28 08:00:00,178
+`;
+
+const librePreamble = `Glucose Data
+Generated on 2026-11-29 08:10
+Device;Serial Number;Device Timestamp;Record Type;Historic Glucose mg/dL
+0;ABC;28-11-2026 07:00;0;96
+0;ABC;28-11-2026 07:15;0;104
+0;ABC;28-11-2026 07:30;0;118
+0;ABC;28-11-2026 07:45;0;131
+0;ABC;28-11-2026 08:00;0;142
+0;ABC;28-11-2026 08:15;0;150
+0;ABC;28-11-2026 08:30;0;156
+0;ABC;28-11-2026 08:45;0;162
+`;
+
+test('a US month-first file with AM/PM keeps its clock', () => {
+  const parsed = parseCgm(usMonthFirst);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.series.length, 9);
+  assert.equal(parsed.startMin, 7 * 60 + 2);
+  assert.equal(parsed.series.at(-1).t, 40);
+  assert.equal(parsed.unit, 'mg/dL');
+});
+
+test('a year-first slash date is read, not treated as unclocked', () => {
+  const parsed = parseCgm(yearFirst);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.startMin, 7 * 60 + 2);
+  assert.equal(parsed.series[1].t, 5);
+});
+
+test('a quoted decimal comma is a value, not a broken row', () => {
+  const parsed = parseCgm(decimalComma);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.series.length, 8);
+  assert.equal(parsed.series[0].g, 113); // 112.5 rounded
+  assert.equal(parsed.skipped, 0);
+});
+
+test('a mmol/L file is converted, and the note can say so', () => {
+  const parsed = parseCgm(mmolFile);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.unit, 'mmol/L');
+  assert.equal(parsed.series.length, 8);
+  assert.ok(Math.abs(parsed.series[0].g - 101) <= 1, `first reading ${parsed.series[0].g}`);
+  assert.equal(parsed.startMin, 7 * 60);
+  assert.equal(parsed.skipped, 0);
+});
+
+test('unreadable rows are counted, and the rest of the file still draws', () => {
+  const parsed = parseCgm(brokenRows);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.skipped, 3); // "n/a", empty, and 9999 out of range
+  assert.equal(parsed.series.length, 10);
+});
+
+test('metadata lines above a Libre header are not mistaken for the header', () => {
+  const parsed = parseCgm(librePreamble);
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(parsed.column, 'Historic Glucose mg/dL');
+  assert.equal(parsed.series.length, 8);
+  assert.equal(parsed.skipped, 0);
+  assert.equal(parsed.startMin, 7 * 60);
+});
+
+test('Unix timestamps in seconds are a clock too', () => {
+  const rows = Array.from({ length: 9 }, (_, i) => `${1795000000 + i * 300},${112 + i * 2}`);
+  const parsed = parseCgm(['timestamp,glucose', ...rows].join('\n'));
+  assert.ok(!parsed.error, parsed.error);
+  assert.equal(typeof parsed.startMin, 'number');
+  assert.equal(parsed.series[1].t, 5);
+  assert.equal(parsed.series.at(-1).t, 40);
+});
