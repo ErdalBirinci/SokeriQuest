@@ -84,20 +84,19 @@ test('without enough days the next day stays the caller\'s pick', () => {
   assert.equal(nextDay(null), null);
 });
 
-test('the habit with the higher slip rate wins, not the higher count', () => {
+test('more slips inside the window wins the pick', () => {
   const store = memory();
   const stacking = { flags: {}, stackEvents: 2, minutes: { low: 0, vhigh: 0 } };
-  recordSkills(stacking, store);
-  recordSkills(stacking, store);
-  recordSkills(lateDay, store);
-  recordSkills(lateDay, store);
-  recordSkills(lateDay, store);
-  // timing 3/5, stacking 2/5: rarer, so the pick is not the raw count
-  assert.equal(nextDay(loadSkills(store), 'lateDinner').id, 'microLateBolus');
-  recordSkills(stacking, store);
-  recordSkills(stacking, store);
-  // stacking 4/7 against timing 3/7: now the stack day is the weaker habit
+  for (let i = 0; i < 4; i += 1) recordSkills(stacking, store);
+  for (let i = 0; i < 3; i += 1) recordSkills(lateDay, store);
+  // 4 against 3 over the same window
+  assert.deepEqual(loadSkills(store).counts, { stacking: 4, timing: 3 });
   assert.equal(nextDay(loadSkills(store), 'lateDinner').id, 'microStacking');
+  // two more late days and the ledger tips the other way
+  recordSkills(lateDay, store);
+  recordSkills(lateDay, store);
+  assert.deepEqual(loadSkills(store).counts, { stacking: 2, timing: 5 });
+  assert.equal(nextDay(loadSkills(store), 'lateDinner').id, 'microLateBolus');
 });
 
 test('a habit that stopped slipping ages out of the ledger', () => {
@@ -153,5 +152,50 @@ test('a ledger saved before the window keeps its rate inside the window', () => 
   assert.deepEqual(older.counts, {
     timing: Math.round((20 * SKILL_WINDOW) / 40),
     lows: Math.round((4 * SKILL_WINDOW) / 40),
+  });
+});
+
+test('two slips in a week are not enough to name a habit', () => {
+  const store = memory();
+  recordSkills(lateDay, store);
+  recordSkills(cleanDay, store);
+  recordSkills(lateDay, store);
+  recordSkills(cleanDay, store);
+  recordSkills(cleanDay, store);
+  const state = loadSkills(store);
+  // 2 of 5 days is 40%, but it is one bad evening counted twice, not a pattern
+  assert.deepEqual(state.counts, { timing: 2 });
+  assert.equal(weakestSkill(state), null);
+  assert.deepEqual(nextDay(state, 'lateDinner'), { id: 'lateDinner', why: null });
+  // the third slip is what makes it a habit worth a drill
+  recordSkills(lateDay, store);
+  assert.deepEqual(nextDay(loadSkills(store), 'lateDinner'), {
+    id: 'microLateBolus',
+    why: { label: 'bolus timing', count: 3, days: 6 },
+  });
+});
+
+test('a tie goes to the habit that slipped most recently', () => {
+  const store = memory();
+  // three late days first, three stacked days last: 3 against 3
+  for (let i = 0; i < 3; i += 1) recordSkills(lateDay, store);
+  recordSkills(cleanDay, store);
+  for (let i = 0; i < 3; i += 1) recordSkills(stackDay, store);
+  let state = loadSkills(store);
+  assert.deepEqual(state.counts, { timing: 3, stacking: 3 });
+  assert.deepEqual(nextDay(state), {
+    id: 'microStacking',
+    why: { label: 'counting insulin on board', count: 3, days: SKILL_WINDOW },
+  });
+  // the same tie the other way round: the rule is recency, not the label order
+  const mirror = memory();
+  for (let i = 0; i < 3; i += 1) recordSkills(stackDay, mirror);
+  recordSkills(cleanDay, mirror);
+  for (let i = 0; i < 3; i += 1) recordSkills(lateDay, mirror);
+  state = loadSkills(mirror);
+  assert.deepEqual(state.counts, { stacking: 3, timing: 3 });
+  assert.deepEqual(nextDay(state), {
+    id: 'microLateBolus',
+    why: { label: 'bolus timing', count: 3, days: SKILL_WINDOW },
   });
 });
