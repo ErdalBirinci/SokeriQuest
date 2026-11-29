@@ -8,7 +8,7 @@
 
    The start time is returned as minutes past midnight, so the
    caller can place the line on the same clock as the day it is
-   compared with. A file without timestamps has no start time, and
+   minutes. A file with no timestamped row at all has no start time, and
    the caller has to say so rather than pretend.
 
    Nothing leaves the page: the file is read as text and drawn,
@@ -50,6 +50,46 @@ function timeOf(cell) {
 function clockMinutes(ms) {
   const d = new Date(ms);
   return d.getHours() * 60 + d.getMinutes();
+}
+
+/**
+ * Minutes for every row, relative to the first timestamped row.
+ * Anchors are exact; the gaps between them are linear in row index, and rows
+ * before or after all anchors use the median interval of the file.
+ */
+function placeInTime(points, anchors) {
+  if (!anchors.length) return null;
+  const base = anchors[0].ms;
+  const times = new Array(points.length).fill(null);
+  for (const a of anchors) times[a.i] = (a.ms - base) / 60000;
+
+  const steps = [];
+  for (let k = 1; k < anchors.length; k++) {
+    const gap = (anchors[k].ms - anchors[k - 1].ms) / 60000;
+    const rows = anchors[k].i - anchors[k - 1].i;
+    if (gap > 0 && rows > 0) steps.push(gap / rows);
+  }
+  steps.sort((a, b) => a - b);
+  const step = steps.length ? steps[Math.floor(steps.length / 2)] : 5;
+
+  for (let i = 0; i < times.length; i++) {
+    if (times[i] !== null) continue;
+    let prev = null;
+    let next = null;
+    for (const a of anchors) {
+      if (a.i < i) prev = a;
+      else if (a.i > i) { next = a; break; }
+    }
+    if (prev && next) {
+      const span = next.i - prev.i;
+      times[i] = times[prev.i] + (times[next.i] - times[prev.i]) * ((i - prev.i) / span);
+    } else if (prev) {
+      times[i] = times[prev.i] + step * (i - prev.i);
+    } else {
+      times[i] = times[next.i] - step * (next.i - i);
+    }
+  }
+  return times;
 }
 
 /**
@@ -99,24 +139,29 @@ export function parseCgm(text) {
     const g = Number(String(r[glucoseCol]).replace(',', '.'));
     if (!Number.isFinite(g) || g < 20 || g > 600) continue;
     const ms = timeCol >= 0 ? timeOf(r[timeCol]) : null;
-    if (ms !== null) points.push({ ms, g });
-    else points.push({ ms: null, g });
+    points.push({ ms, g });
   }
   if (points.length < 8) return { error: 'Only a handful of readings were found — is this the right file?' };
 
-  const clocked = points.filter((p) => p.ms !== null);
-  const hasClock = clocked.length >= Math.min(8, points.length * 0.8);
+  // A timestamped row is an anchor at its real time. Rows without a stamp are
+  // still placed in order: interpolated between the anchors around them, and
+  // spaced by the file's own median interval outside them. A file with one
+  // clocked row still keeps that row's time instead of throwing the clock away.
+  const anchors = points.map((p, i) => ({ i, ms: p.ms })).filter((a) => a.ms !== null);
+  const placed = placeInTime(points, anchors);
   let series;
   let startMin = null;
 
-  if (hasClock) {
-    clocked.sort((a, b) => a.ms - b.ms);
-    const base = clocked[0].ms;
-    startMin = clockMinutes(base);
-    series = clocked.map((p) => ({ t: Math.round((p.ms - base) / 60000), g: Math.round(p.g) }));
+  if (placed) {
+    const base = anchors[0].ms;
+    const shift = Math.min(...placed);
+    // the clock time of the earliest reading, wrapped into one day
+    startMin = ((clockMinutes(base) + Math.round(shift)) % 1440 + 1440) % 1440;
+    series = points.map((p, i) => ({ t: Math.round(placed[i] - shift), g: Math.round(p.g) }));
+    series.sort((a, b) => a.t - b.t);
   } else {
-    // no clock: the readings are still in order, so the shape survives, and
-    // `startMin: null` makes the caller say the time axis is not real
+    // no clock at all: the readings are still in order, so the shape survives,
+    // and `startMin: null` makes the caller say the time axis is not real
     series = points.map((p, i) => ({ t: i * 5, g: Math.round(p.g) }));
   }
 
