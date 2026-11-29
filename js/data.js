@@ -470,6 +470,7 @@ const SCENARIO_SOURCE = [
     refTir: 92,
     tag: 'Pizza effect',
     blurb: 'Pizza, dessert, a long table. Fat delays the carbs; one bolus rarely covers it.',
+    carbsHidden: true,
     startMin: 17 * 60,
     duration: 1440,
     rapid: 'lispro',

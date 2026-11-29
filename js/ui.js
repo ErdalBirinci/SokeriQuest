@@ -16,6 +16,7 @@ import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { bodyLines, meanOf } from './variants.js';
 import { uncertaintyBand } from './uncertainty.js';
 import { checkTimes, lastReading, readingsAt, trendSentence } from './blind.js';
+import { hideGrams, mealDoses } from './carbs.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
 import { saveDay, loadDays } from './history.js';
@@ -874,14 +875,18 @@ export class UI {
     $('eventText').textContent = ev.text;
     const hint = $('eventHint');
     hint.hidden = !ev.hint;
-    hint.textContent = ev.hint || '';
+    const hidden = this.game.scenario && this.game.scenario.carbsHidden;
+    hint.textContent = hidden
+      ? `${ev.hint ? hideGrams(ev.hint) : 'Restaurant portions have no label.'} These are estimates from a menu, not a scale: the app shows the band a person could guess.`
+      : (ev.hint || '');
 
     const opts = $('eventOptions');
     opts.innerHTML = '';
     ev.options.forEach((opt) => {
       const b = document.createElement('button');
       b.className = 'option';
-      b.innerHTML = `<span class="op-main"><b>${opt.label}</b>${opt.detail ? `<small>${opt.detail}</small>` : ''}</span><span class="op-arrow">›</span>`;
+      const detail = hidden && opt.detail ? hideGrams(opt.detail) : opt.detail;
+      b.innerHTML = `<span class="op-main"><b>${opt.label}</b>${detail ? `<small>${detail}</small>` : ''}</span><span class="op-arrow">›</span>`;
       b.addEventListener('click', () => {
         close('overlayEvent');
         this.game.applyOption(opt, ev);
@@ -1084,6 +1089,19 @@ export class UI {
       <div class="end-stat ${res.stackEvents ? 'bad' : 'good'}"><span>Stacking</span><b>${res.stackEvents}<small>×</small></b></div>`;
 
     if (this.blind) res.notes.unshift({ kind: 'note', text: 'You played this day on fingersticks: five checks and nothing in between. The shape of the line was never on screen, so the decisions were made on the last number you had.' });
+    if (res.scenario && res.scenario.carbsHidden) {
+      const meals = mealDoses(this.game.state, res.scenario.startMin);
+      const ratio = res.scenario.profile.icr;
+      for (const meal of meals.slice(-3)) {
+        const at = `${String(Math.floor(meal.min / 60)).padStart(2, '0')}:${String(meal.min % 60).padStart(2, '0')}`;
+        res.notes.push({
+          kind: 'note',
+          text: meal.units > 0
+            ? `${at} — the plate was ${meal.carbs} g and you gave ${meal.units} U: 1 U per ${meal.ratio} g, against your usual 1 U per ${ratio} g. The number was only knowable afterwards.`
+            : `${at} — the plate was ${meal.carbs} g and no rapid insulin was given within 45 minutes of it.`
+        });
+      }
+    }
     $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}${n.why ? ' why' : ''}">${n.text}</li>`).join('');
 
     this.lastEnd = res;

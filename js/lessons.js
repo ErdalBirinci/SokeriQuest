@@ -21,5 +21,6 @@ export const LESSONS = {
   microStacking: 'Two doses inside the first one’s lifetime add up hours later. IOB is the number to read before the second dose, not the glucose value.',
   microLateBolus: 'Insulin needs a head start. Dosing after the first bite lets the carbs arrive first, so the line rises and then falls past the meal.',
   microWalk: 'A walk after a bolus makes the same insulin go further. The fix is carbohydrate or a smaller dose before the walk, not a correction afterwards.',
+  microHypo: 'A low is treated with fast carbohydrate and a recheck, never with insulin. The rebound is not a reason to dose — it is the reason to wait fifteen minutes and look again.',
   microNight: 'An overnight low is built in the evening: a basal that is a little too high, or a late correction, shows up at 03:00 when nobody is watching.',
 };
