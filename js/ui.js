@@ -17,7 +17,7 @@ import { bodyLines, meanOf } from './variants.js';
 import { uncertaintyBand } from './uncertainty.js';
 import { checkTimes, lastReading, readingsAt, trendSentence } from './blind.js';
 import { hideGrams, mealDoses } from './carbs.js';
-import { drillFor, loadSkills, recordSkills, weakestSkill } from './skills.js';
+import { loadSkills, nextDay, recordSkills } from './skills.js';
 import { protocolReview } from './protocol.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
@@ -218,14 +218,14 @@ export class UI {
       const pick = (unplayed.length ? unplayed : pool).slice().sort(byFit)[0];
       // the habit that keeps slipping outranks the difficulty fit: a day already
       // met is still the right next day when it is the one the ledger names
-      const weak = weakestSkill(loadSkills());
-      const drill = weak && drillFor(weak.id) ? SCENARIO_MAP[drillFor(weak.id)] : null;
+      const suggested = nextDay(loadSkills(), pick.id) || { id: pick.id, why: null };
+      const drill = suggested.why ? SCENARIO_MAP[suggested.id] : null;
       next.hidden = false;
       shown += 1;
       next.innerHTML = drill
         ? `<span class="si-k">Next for you</span>
           <b>${drill.icon} ${drill.title}</b>
-          <small>${weak.label} slipped on ${weak.count} of ${weak.days} days</small>`
+          <small>${suggested.why.label} slipped on ${suggested.why.count} of ${suggested.why.days} days</small>`
         : `<span class="si-k">Next for you</span>
           <b>${pick.icon} ${pick.title}</b>
           <small>last ${recent.length === 1 ? 'day' : `${recent.length} days`} ${avg}% · pitched at ${pick.refTir}%</small>`;
