@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+
 import { expect, test } from '@playwright/test';
 
 /**
@@ -126,6 +128,29 @@ test('"Play again" keeps what yesterday left behind in the week', async ({ page 
   expect(after.weekDay).toBe(4);
   expect(after.carry).toBe(true);
   expect(after.why).toMatch(/glycogen|insulin/i);
+  expect(errors).toEqual([]);
+});
+
+test('the days leave the browser as a file and come back', async ({ page }) => {
+  const errors = watchErrors(page);
+  await page.goto('/game.html');
+  // one finished day, in the shape history.js writes, so the file has content
+  await page.evaluate(() => localStorage.setItem('sq:days', JSON.stringify([{ s: 'firstDay', t: 420, g: [110, 120] }])));
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.locator('#exportData').click(),
+  ]);
+  const text = fs.readFileSync(await download.path(), 'utf8');
+  expect(JSON.parse(text).app).toBe('sokeriquest-backup');
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.setInputFiles('#importFile', {
+    name: 'sokeriquest.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(text),
+  });
+  await expect(page.locator('#dataNote')).toContainText(/Imported/);
   expect(errors).toEqual([]);
 });
 
