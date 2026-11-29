@@ -43,7 +43,7 @@ const snippet = `
     title: 'TODO title',
     subtitle: 'TODO',
     icon: '🩸',
-    difficulty: 3,
+    refTir: 92,
     tag: 'TODO',
     blurb: 'One sentence a player sees before starting.',
     startMin: 7 * 60,
@@ -100,8 +100,9 @@ if (write) {
 console.log(`
 next:
   1. fill in the events, the intro and the goal — the mechanism is the lesson
-  2. npm run validate     content shape: ids, foods, effects
-  3. npm run audit        can a careful player win it without a severe low?
-  4. npm test             the scenario automatically joins the reference tests
-  5. add a line about it to README.md and to the landing page's scenario list
+  2. npm run measure      play it with the reference player and set refTir
+  3. npm run validate     content shape: ids, foods, effects
+  4. npm run audit        can a careful player win it without a severe low?
+  5. npm test             the scenario automatically joins the reference tests
+  6. add a line about it to README.md and to the landing page's scenario list
 `);

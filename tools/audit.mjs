@@ -1,19 +1,20 @@
 /* Does every scenario keep its promises?
    Run: npm run audit
 
-   A reference day is held to three standards:
-   1. safety — no severe lows and at most two hours below 70,
-   2. winnable — at least the floor of its difficulty's band,
-   3. honest — no more than the ceiling of that band either.
+   Difficulty is not stored: it is `levelFor(refTir)`. That removes one class of
+   bug (a label disagreeing with the day), but it creates another — a stale
+   `refTir` is a wrong label with extra steps. So the audit holds a reference
+   day to two standards:
 
-   The third one is the point of the band. A day labelled 5 where a careful
-   player strolls to 98% in range is not a hard day; it is a day whose label
-   is decoration. js/difficulty.js holds the bands, tests/reference.test.mjs
-   checks the same thing before a push can reach main. */
+   1. safety — no severe lows and at most two hours below 70,
+   2. freshness — `refTir` in js/data.js must equal what the engine measures now.
+
+   `npm run measure` fixes the second one. tests/reference.test.mjs runs the same
+   checks before a push can reach main. */
 
 import { SCENARIOS } from '../js/data.js';
 import { referenceSummary } from '../js/reference.js';
-import { bandFor, labelProblem, MAX_LOW_MINUTES } from '../js/difficulty.js';
+import { bandFor, MAX_LOW_MINUTES } from '../js/difficulty.js';
 
 const pad = (s, n) => String(s).padEnd(n);
 const padL = (s, n) => String(s).padStart(n);
@@ -31,19 +32,16 @@ for (const scenario of SCENARIOS) {
     failures += 1;
     continue;
   }
+
   const [floor, ceiling] = bandFor(r.difficulty);
   const safe = r.severe === 0 && r.low <= MAX_LOW_MINUTES;
-  const label = labelProblem(r.difficulty, r.tir);
-  // the number on the scenario card is measured, so it is checked against the
-  // measurement rather than trusted
   const stale = scenario.refTir === r.tir
     ? null
-    : `refTir is stale: js/data.js says ${scenario.refTir}, measured ${r.tir}`;
-  if (!safe || label || stale) failures += 1;
+    : `stale refTir: js/data.js says ${scenario.refTir}, measured ${r.tir} — run npm run measure`;
+  if (!safe || stale) failures += 1;
 
   let verdict = 'ok';
   if (!safe) verdict = r.severe ? `UNSAFE: ${r.severe} severe` : `UNSAFE: ${r.low} min low`;
-  else if (label) verdict = label;
   else if (stale) verdict = stale;
 
   console.log(
@@ -55,6 +53,6 @@ console.log('-'.repeat(76));
 console.log(
   failures
     ? `${failures} scenario(s) need attention`
-    : 'every scenario is winnable, safe, and honest about its difficulty',
+    : 'every scenario is winnable, safe, and measured against the player it claims',
 );
 process.exitCode = failures ? 1 : 0;

@@ -2,6 +2,8 @@
    data.js — foods, scenarios, events, guide content
    ============================================================ */
 
+import { levelFor } from './difficulty.js';
+
 export const FOOD_CATEGORIES = [
   { id: 'main', label: 'Main meal' },
   { id: 'snack', label: 'Snack' },
@@ -59,13 +61,12 @@ const baseRules = [
   'Bolus before you eat — so the insulin peak meets the carb peak.',
 ];
 
-export const SCENARIOS = [
+const SCENARIO_SOURCE = [
   {
     id: 'firstDay',
     title: 'First Day',
     subtitle: 'Guided',
     icon: '🌅',
-    difficulty: 3,
     refTir: 88,
     tag: 'Guided',
     blurb: 'Three meals, a calm schedule. Watch when insulin peaks and when carbs land.',
@@ -151,7 +152,6 @@ export const SCENARIOS = [
     title: 'Late Dinner',
     subtitle: 'Timing',
     icon: '🌙',
-    difficulty: 2,
     refTir: 94,
     tag: 'Timing',
     blurb: 'A table at 21:30. Fat slows the food, insulin runs out early, and the night is long.',
@@ -227,7 +227,6 @@ export const SCENARIOS = [
     title: 'Workday Stress',
     subtitle: 'Cortisol',
     icon: '💼',
-    difficulty: 2,
     refTir: 91,
     tag: 'Stress',
     blurb: 'A deck, a meeting, traffic. Some highs have nothing to do with what you ate.',
@@ -300,7 +299,6 @@ export const SCENARIOS = [
     title: 'Sick Day',
     subtitle: 'Infection',
     icon: '🤒',
-    difficulty: 5,
     refTir: 58,
     tag: 'Infection',
     blurb: 'Fever 38.9, no appetite. Infection raises insulin resistance — stopping basal is the classic mistake.',
@@ -378,7 +376,6 @@ export const SCENARIOS = [
     title: 'Training Day',
     subtitle: 'Exercise',
     icon: '🏃',
-    difficulty: 1,
     refTir: 99,
     tag: 'Sport',
     blurb: 'Two sessions and a dinner. Exercise drops glucose, and insulin makes it drop harder.',
@@ -469,7 +466,6 @@ export const SCENARIOS = [
     title: 'Restaurant Night',
     subtitle: 'Fat + carbs',
     icon: '🍕',
-    difficulty: 2,
     refTir: 92,
     tag: 'Pizza effect',
     blurb: 'Pizza, dessert, a long table. Fat delays the carbs; one bolus rarely covers it.',
@@ -542,7 +538,6 @@ export const SCENARIOS = [
     title: 'Dawn',
     subtitle: 'Hormones',
     icon: '🌄',
-    difficulty: 4,
     refTir: 82,
     tag: 'Hormones',
     blurb: 'You wake at 05:00 to 104 and a line that is already climbing. No food is involved.',
@@ -609,8 +604,7 @@ export const SCENARIOS = [
     title: 'Night Out',
     subtitle: 'Alcohol',
     icon: '🍻',
-    difficulty: 2,
-    refTir: 94,
+    refTir: 92,
     tag: 'Alcohol',
     blurb: 'Dinner and drinks with friends. Alcohol stops the liver releasing glucose, and the drop arrives before bed.',
     startMin: 18 * 60,
@@ -626,9 +620,9 @@ export const SCENARIOS = [
         text: 'The table orders pizza and a shared salad. You are hungry before the drinks arrive.',
         hint: 'Fat delays the carbs by hours. Dosing for the whole pizza up front leaves insulin waiting with nothing to cover late.',
         options: [
-          { label: 'Two slices and fries', detail: '88 g carbs · very fatty', eat: [{ food: 'pizza' }, { food: 'patates' }] },
-          { label: 'Two slices and salad', detail: '58 g carbs · fatty', eat: [{ food: 'pizza' }, { food: 'tavukSalata' }] },
-          { label: 'Salad and soup', detail: '26 g carbs · light', eat: [{ food: 'mercimek' }, { food: 'tavukSalata' }] },
+          { label: 'Creamy pasta and bread', detail: '95 g carbs · very fatty', eat: [{ food: 'kremaliMakarna' }, { food: 'beyazEkmek' }] },
+          { label: 'Two pizzas for the table', detail: '116 g carbs · very fatty', eat: [{ food: 'pizza', n: 2 }] },
+          { label: 'Pizza, fries and cheesecake', detail: '133 g carbs · the long night', eat: [{ food: 'pizza' }, { food: 'patates' }, { food: 'cheesecake' }] },
         ],
       },
       {
@@ -638,7 +632,7 @@ export const SCENARIOS = [
         options: [
           { label: 'Sparkling water this round', detail: 'No alcohol · the safe choice', skip: true },
           { label: 'One beer', detail: 'Liver output down for ~7 h', effect: { type: 'egp', value: -0.22, dur: 420, label: 'Alcohol' } },
-          { label: 'Two beers and a dessert', detail: 'Sugar now, a low later', effect: { type: 'egp', value: -0.26, dur: 420, label: 'Alcohol' }, eat: [{ food: 'baklava' }] },
+          { label: 'Two beers and a dessert', detail: 'Sugar now, a low later', effect: { type: 'egp', value: -0.26, dur: 420, label: 'Alcohol' }, eat: [{ food: 'baklava', n: 2 }] },
         ],
       },
       {
@@ -673,10 +667,10 @@ export const SCENARIOS = [
       },
       {
         at: 780, kind: 'meal', title: 'Late breakfast',
-        text: '11:00. A slow start, and you are hungry after a broken night.',
+        text: '11:00. A slow start, and you are hungry enough to eat properly after a broken night.',
         options: [
-          { label: 'Eggs, cheese and toast', detail: '23 g carbs', eat: [{ food: 'kahvaltiTabagi' }, { food: 'beyazEkmek' }] },
-          { label: 'Yogurt, fruit and coffee', detail: '35 g carbs', eat: [{ food: 'yogurt' }, { food: 'muz' }] },
+          { label: 'Bulgur, yogurt and fruit', detail: '56 g carbs · slow', eat: [{ food: 'bulgur' }, { food: 'yogurt' }, { food: 'muz' }] },
+          { label: 'Full plate: eggs, toast and bulgur', detail: '71 g carbs · a proper meal', eat: [{ food: 'kahvaltiTabagi' }, { food: 'beyazEkmek', n: 2 }, { food: 'bulgur' }] },
         ],
       },
     ],
@@ -687,7 +681,6 @@ export const SCENARIOS = [
     title: 'Slow Stomach',
     subtitle: 'Gastroparesis',
     icon: '🐌',
-    difficulty: 2,
     refTir: 90,
     tag: 'Digestion',
     blurb: 'Food arrives hours late. The dose peaks before the meal does, then the meal outlasts the dose.',
@@ -763,7 +756,6 @@ export const SCENARIOS = [
     title: 'Night Shift',
     subtitle: 'Rhythm',
     icon: '🌃',
-    difficulty: 4,
     refTir: 83,
     tag: 'Sleep',
     blurb: 'You sleep while the sun is up and eat at 02:00. The body still keeps its own clock.',
@@ -830,7 +822,6 @@ export const SCENARIOS = [
     title: 'No Delivery',
     subtitle: 'Pump failure',
     icon: '⚠️',
-    difficulty: 3,
     refTir: 86,
     tag: 'Pump',
     blurb: 'The pump is humming and nothing is arriving. The line climbs and the ketones come before the alarm does.',
@@ -900,6 +891,14 @@ export const SCENARIOS = [
     ],
   },
 ];
+
+/* The sourced array is the only place a number is written by hand: difficulty is
+   whatever `refTir` measures. tools/measure.mjs refreshes it; the audit fails if it
+   is stale, so the label cannot drift away from the engine. */
+export const SCENARIOS = SCENARIO_SOURCE.map((s) => ({ ...s, difficulty: levelFor(s.refTir) }));
+
+/** The raw entries, for tools that check what was written rather than what was derived. */
+export const SCENARIO_SOURCE_RAW = SCENARIO_SOURCE;
 
 export const SCENARIO_MAP = Object.fromEntries(SCENARIOS.map((s) => [s.id, s]));
 

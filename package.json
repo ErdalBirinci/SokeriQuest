@@ -10,7 +10,8 @@
     "audit": "node tools/audit.mjs",
     "validate": "node tools/validate.mjs",
     "e2e": "playwright test",
-    "new:scenario": "node tools/new-scenario.mjs"
+    "new:scenario": "node tools/new-scenario.mjs",
+    "measure": "node tools/measure.mjs"
   },
   "license": "MIT",
   "devDependencies": {

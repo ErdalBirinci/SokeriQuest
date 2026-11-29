@@ -5,6 +5,11 @@
    day inside the band for its level, in time in range, without a
    severe low. Too high and the label oversells the day; too low
    and it hides that the day is a trap.
+
+   The label is derived from the measurement, never stored: a scenario
+   carries `refTir` and `levelFor(refTir)` is its difficulty. There is no
+   second number to forget to update, and `npm run measure` refreshes the
+   one that exists.
    ============================================================ */
 
 /**
@@ -24,14 +29,6 @@ export const BANDS = {
 export const MAX_LOW_MINUTES = 120;
 
 export const bandFor = (difficulty) => BANDS[difficulty] ?? BANDS[1];
-
-/** Why a day fails its label, or null when it fits. */
-export function labelProblem(difficulty, tir) {
-  const [floor, ceiling] = bandFor(difficulty);
-  if (tir < floor) return `too hard: ${tir}% is below the ${floor}% floor for difficulty ${difficulty}`;
-  if (tir > ceiling) return `too easy: ${tir}% is above the ${ceiling}% ceiling for difficulty ${difficulty}`;
-  return null;
-}
 
 /** The level a measured day actually earns. */
 export function levelFor(tir) {

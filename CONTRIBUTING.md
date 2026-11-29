@@ -86,15 +86,25 @@ A difficulty number is a promise about the day, so the reference player measures
 | 4 | 78–84% |
 | 5 | below 78% |
 
-Each scenario carries `refTir`, the measured result, and the scenario card shows it next
-to the pips. The copy may not argue with the measurement: `tag`, `subtitle` and `blurb`
-are checked for severity words ("advanced", "expert", "easy"…), because a card that says
-"Advanced" beside two pips is two different claims about the same day. Name the
-mechanism instead — "Pizza effect", "Alcohol", "Pump failure". Add a scenario, then run `npm run audit`: it prints the measurement, says
-which band it falls in, and fails if `difficulty` or `refTir` in `js/data.js` disagrees
-with the engine. Set the two numbers to what the audit measured — never to what the day
-was meant to feel like. If the day lands easier than you intended, make the day harder;
-if the number is not what you expected, the number was wrong.
+Each scenario stores one number, `refTir`, and the level is derived from it: `js/data.js`
+exports `SCENARIOS` as `SCENARIO_SOURCE.map((s) => ({ ...s, difficulty: levelFor(s.refTir) }))`.
+There is no second number to forget, and the card shows the measured result next to the
+pips. To refresh it after changing a scenario or the engine:
+
+```bash
+npm run measure
+```
+
+That plays every day with the reference player and rewrites `refTir` in `js/data.js`,
+printing what changed. The audit and the tests fail when `refTir` disagrees with the
+engine, so a stale number cannot reach `main`. Never set it to what the day was meant to
+feel like: if the day lands easier than you intended, make the day harder; if the number
+is not what you expected, the number was wrong.
+
+The copy may not argue with the measurement: `tag`, `subtitle` and `blurb` are checked for
+severity words ("advanced", "expert", "easy"…), because a card that says "Advanced"
+beside two pips is two different claims about the same day. Name the mechanism instead —
+"Pizza effect", "Alcohol", "Pump failure".
 
 A day must still be winnable and safe: no severe lows and at most two hours below 70 for
 the reference player. If you cannot clear that, the day is not playable as designed.
