@@ -31,6 +31,8 @@ export class GlucoseChart {
     this.layers = { carb: true, ins: true };
     this.lastState = null;
     this.lastPrediction = [];
+    this.ghost = null;
+    this.decisionForecast = null;
     this.scenario = null;
     this.profile = null;
     this._bind();
@@ -192,6 +194,30 @@ export class GlucoseChart {
         d += i === 0 ? `M${x.toFixed(1)},${y.toFixed(1)}` : `L${x.toFixed(1)},${y.toFixed(1)}`;
       }
       if (series.length > 1) parts.push(`<path d="${d}" fill="none" stroke="rgba(155,140,255,0.65)" stroke-width="1.3"/>`);
+    }
+
+    // the same day, played carefully: a target the player can steer by, not a scold
+    if (this.ghost && this.ghost.length > 1) {
+      let gd = '';
+      for (const p of this.ghost) {
+        if (p.t > now) break;
+        gd += `${gd ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
+      }
+      if (gd.includes('L')) {
+        parts.push(`<path d="${gd}" fill="none" stroke="#9b8cff" stroke-width="1.1" stroke-dasharray="4 4" opacity="0.75" stroke-linejoin="round"/>`);
+      }
+    }
+
+    // the forecast frozen when the last decision was made, so it can be wrong
+    const df = this.decisionForecast;
+    if (df && df.points && df.points.length > 1) {
+      let fd = '';
+      for (const p of df.points) {
+        fd += `${fd ? 'L' : 'M'}${X(p.t).toFixed(1)},${Y(p.g).toFixed(1)}`;
+      }
+      parts.push(`<path d="${fd}" fill="none" stroke="rgba(255,180,84,0.85)" stroke-width="1.4" stroke-dasharray="2 4" stroke-linecap="round"/>`);
+      const end = df.points[df.points.length - 1];
+      parts.push(`<text x="${X(end.t).toFixed(1)}" y="${(Y(end.g) - 6).toFixed(1)}" text-anchor="end" font-family="ui-monospace,monospace" font-size="9.5" fill="rgba(255,180,84,0.9)">${Math.round(end.g)}</text>`);
     }
 
     // forecast
