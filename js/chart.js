@@ -436,7 +436,7 @@ export function drawBolusCurve(canvas, ins, units) {
 }
 
 /** End-of-day summary chart. */
-export function drawDayChart(svg, series, duration, startMin, ghost = null, extra = []) {
+export function drawDayChart(svg, series, duration, startMin, ghost = null, extra = [], envelope = null) {
   if (!svg) return;
   const w = svg.clientWidth || 640;
   const h = svg.clientHeight || 110;
@@ -452,6 +452,13 @@ export function drawDayChart(svg, series, duration, startMin, ghost = null, extr
   parts.push(`<rect x="${left}" y="${Y(180)}" width="${plotW}" height="${Y(70) - Y(180)}" fill="rgba(62,224,176,0.06)"/>`);
   for (const v of [70, 180]) {
     parts.push(`<line x1="${left}" y1="${Y(v)}" x2="${left + plotW}" y2="${Y(v)}" stroke="rgba(255,255,255,0.1)" stroke-dasharray="2 4"/>`);
+  }
+  // the envelope of the same day under the model's own uncertainty
+  if (envelope && envelope.length) {
+    let up = '';
+    envelope.forEach((p, i) => { up += `${i === 0 ? 'M' : 'L'}${X(p.t).toFixed(1)},${Y(p.hi).toFixed(1)}`; });
+    const down = envelope.slice().reverse().map((p) => `L${X(p.t).toFixed(1)},${Y(p.lo).toFixed(1)}`).join('');
+    parts.push(`<path d="${up}${down}Z" fill="rgba(155,140,255,0.14)" stroke="none"/>`);
   }
   if (ghost && ghost.length) {
     let gd = '';

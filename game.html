@@ -442,6 +442,18 @@
       <p class="end-ghost" id="endOwnNote"></p>
       <div class="end-chart"><svg id="endOwnChart" role="img" aria-label="Your imported day against this scenario"></svg></div>
     </div>
+    <div class="end-section" id="endGapWrap" hidden>
+      <h3>Where your day differs from the careful one</h3>
+      <ul class="end-gap" id="endGap"></ul>
+      <p class="end-ghost" id="endGapNote"></p>
+    </div>
+    <div class="end-section" id="endBandWrap" hidden>
+      <h3>How wide is the model's answer?</h3>
+      <p class="end-ghost">The same decisions, with the carb count and insulin sensitivity each off by 10–15%. If your line stays inside the band, the shape of the day is the decision, not the model.</p>
+      <button class="btn ghost" id="endBand">Show the band</button>
+      <p class="end-ghost" id="endBandNote"></p>
+      <div class="end-chart"><svg id="endBandChart" role="img" aria-label="Your day inside the model's uncertainty band"></svg></div>
+    </div>
     <div class="end-section" id="endBodiesWrap" hidden>
       <h3>Same decisions, different body</h3>
       <p class="end-ghost">A dose is not a number that travels between people. Replay your own choices on a body that is 15% more and 15% less sensitive to insulin.</p>
