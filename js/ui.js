@@ -15,6 +15,7 @@ import {
 import { GlucoseChart, drawBolusCurve, drawDayChart } from './chart.js';
 import { bodyLines, meanOf } from './variants.js';
 import { uncertaintyBand } from './uncertainty.js';
+import { checkTimes, lastReading, readingsAt, trendSentence } from './blind.js';
 import { playReferenceDay } from './reference.js';
 import { dayLink, readDay, replayDay } from './share.js';
 import { saveDay, loadDays } from './history.js';
@@ -101,6 +102,11 @@ export class UI {
   init() {
     document.querySelectorAll('.overlay').forEach((el) => { el.inert = !el.classList.contains('open'); });
     this.chart = new GlucoseChart($('chart'), $('chartTip'));
+    // the same sentence for a reader who never sees the line
+    this.chart.onScrub = (t) => {
+      if (!this.game.state || !this.game.scenario || t === null) return;
+      this.say(trendSentence(this.game.state.series, t, this.game.scenario.startMin));
+    };
     this.buildScenarioCards();
     this.buildFoodGrid();
     this.bind();
@@ -447,6 +453,20 @@ export class UI {
     });
 
     // the same day played carefully, live, so the player can see the target
+    $('btnBlind').addEventListener('click', () => {
+      this.blind = !this.blind;
+      const btn = $('btnBlind');
+      btn.classList.toggle('active', this.blind);
+      btn.setAttribute('aria-pressed', String(this.blind));
+      if (this.blind && this.game.scenario) this.blindChecks = checkTimes(this.game.scenario.duration);
+      this.chart.setBlind(this.blind, this.blindChecks || []);
+      this.lastBlindCheck = null;
+      this.lastRenderKey = '';
+      this.render();
+      this.say(this.blind
+        ? 'Fingersticks only: five checks a day, and nothing between them.'
+        : 'Sensor back on: the whole line is visible again.');
+    });
     $('btnGhost').addEventListener('click', () => {
       const sc = this.game.scenario;
       if (!sc) return;
@@ -1063,6 +1083,7 @@ export class UI {
       <div class="end-stat"><span>Total dose</span><b>${res.totalInsulin}<small>U</small></b></div>
       <div class="end-stat ${res.stackEvents ? 'bad' : 'good'}"><span>Stacking</span><b>${res.stackEvents}<small>×</small></b></div>`;
 
+    if (this.blind) res.notes.unshift({ kind: 'note', text: 'You played this day on fingersticks: five checks and nothing in between. The shape of the line was never on screen, so the decisions were made on the last number you had.' });
     $('endNotes').innerHTML = res.notes.map((n) => `<li class="${n.kind}${n.why ? ' why' : ''}">${n.text}</li>`).join('');
 
     this.lastEnd = res;
@@ -1573,6 +1594,12 @@ export class UI {
 
   /* ==================== frame ==================== */
 
+  /** One sentence for the live region — the same thing the eyes get. */
+  say(text) {
+    const status = $('srStatus');
+    if (status && text) status.textContent = text;
+  }
+
   render() {
     const game = this.game;
     const st = game.state;
@@ -1618,6 +1645,29 @@ export class UI {
     $('chart').setAttribute('aria-label', `Glucose chart at ${fmt(clockMin)}: ${Math.round(st.g)} mg/dL and ${tr.label.toLowerCase()}`);
     $('rbDot').style.left = `${Math.max(0, Math.min(100, ((st.g - 40) / 260) * 100))}%`;
     $('rbDot').style.background = gColor;
+
+    // no sensor: the number on screen is the last check, not the current value
+    if (this.blind) {
+      const readings = readingsAt(st.series, this.blindChecks || checkTimes(sc.duration));
+      const known = lastReading(readings, st.t);
+      const blind = glucoseState(known ? known.g : st.g);
+      gEl.textContent = known ? Math.round(known.g) : '—';
+      gEl.style.color = known ? (blind.key === 'range' ? 'var(--mint)' : blind.key === 'high' ? 'var(--amber)' : 'var(--red)') : 'var(--muted)';
+      $('trendArrow').textContent = '·';
+      chip.textContent = known ? 'Fingerstick' : 'No reading yet';
+      chip.className = 'state-chip';
+      $('cgmTime').textContent = known ? `last check ${fmt(sc.startMin + known.t)}` : 'next check soon';
+      $('chart').setAttribute('aria-label', known
+        ? `Fingerstick mode. Last check at ${fmt(sc.startMin + known.t)}: ${Math.round(known.g)} mg/dL. The line between checks is not shown.`
+        : 'Fingerstick mode. No reading yet.');
+      $('rbDot').style.opacity = known ? '' : '0';
+      if (known && known.t !== this.lastBlindCheck) {
+        this.lastBlindCheck = known.t;
+        this.say(`Check at ${fmt(sc.startMin + known.t)}: ${Math.round(known.g)} mg/dL.`);
+      }
+    } else {
+      $('rbDot').style.opacity = '';
+    }
 
     // IOB / COB
     const iobV = iob(st);
@@ -1750,7 +1800,7 @@ export class UI {
 
     // A polite summary every five simulated minutes: enough to follow the day
     // with a screen reader, not so often that it talks over the player.
-    if (st.t - (this.lastSpoken ?? -99) >= 5) {
+    if (!this.blind && st.t - (this.lastSpoken ?? -99) >= 5) {
       this.lastSpoken = st.t;
       const status = $('srStatus');
       if (status) {
