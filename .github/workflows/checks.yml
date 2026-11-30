@@ -53,7 +53,7 @@ jobs:
       - name: Links
         id: links
         if: always()
-        uses: ErdalBirinci/Sokeri/.github/actions/doc-links@main
+        uses: ErdalBirinci/SokeriLabs/.github/actions/doc-links@main
         with:
           dir: .
           base: /SokeriQuest/
