@@ -73,7 +73,7 @@ body {
   min-height: 46px;
 }
 
-.brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: inherit; text-decoration: none; }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 11px; flex: none;
   background: linear-gradient(145deg, #16d7a3, #0d7f77 65%, #0a4f58);
@@ -954,6 +954,9 @@ a.icon-btn { display: inline-flex; align-items: center; text-decoration: none; }
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px; margin: 0 0 12px;
 }
+/* The buttons stay hidden until the run is loaded, and `display: grid` would
+   otherwise beat the hidden attribute — leaving an empty button in the strip. */
+.strip-item[hidden] { display: none; }
 .strip-item {
   display: grid; gap: 1px; text-align: left; font: inherit; color: inherit;
   padding: 9px 12px; border-radius: 12px; cursor: pointer;
