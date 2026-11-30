@@ -142,7 +142,7 @@ test('the days leave the browser as a file and come back', async ({ page }) => {
     page.locator('#exportData').click(),
   ]);
   const text = fs.readFileSync(await download.path(), 'utf8');
-  expect(JSON.parse(text).app).toBe('sokeriquest-backup');
+  expect(JSON.parse(text).app).toBe('quest');
 
   page.on('dialog', (dialog) => dialog.accept());
   await page.setInputFiles('#importFile', {
