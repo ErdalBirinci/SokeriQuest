@@ -40,6 +40,17 @@ jobs:
       # `if: always()` on each step keeps all of them running after a failure, and
       # leaves the failing step red in the run view instead of hiding it behind
       # continue-on-error
+      # Every link on the published pages: internal paths against the checkout,
+      # external URLs against the network. The shared step the other Sokeri
+      # repositories use, so a rename is caught in one place.
+      - name: Links
+        id: links
+        if: always()
+        uses: ErdalBirinci/Sokeri/.github/actions/doc-links@main
+        with:
+          dir: .
+          base: /SokeriQuest/
+
       - name: Model and engine tests
         id: test
         if: always()
@@ -100,6 +111,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
           if [ "${{ steps.install.outcome }}" != "success" ] \
+            || [ "${{ steps.links.outcome }}" != "success" ] \
             || [ "${{ steps.test.outcome }}" != "success" ] \
             || [ "${{ steps.validate.outcome }}" != "success" ] \
             || [ "${{ steps.audit.outcome }}" != "success" ] \

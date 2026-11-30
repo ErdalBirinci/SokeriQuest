@@ -9,7 +9,9 @@
   --ink: #101a1c;
   --ink-2: #3f4d50;
   --muted: #5f6b68;
-  --mint: #0e9f7e;
+  /* Darkened from #0e9f7e: 2.99:1 on the mint tint, under the 4.5:1 body-text
+     minimum. Backgrounds keep the hue. */
+  --mint: #0a7a61;
   --mint-2: #12c79b;
   --mint-soft: #e6f6f0;
   --amber: #d07a34;
@@ -1020,6 +1022,8 @@ h3 { font-size: 17px; letter-spacing: -0.02em; }
 .ledger {
   margin: 0 0 18px; padding: 12px 14px; border-radius: 10px;
   background: rgba(155, 140, 255, 0.08); border: 1px solid rgba(155, 140, 255, 0.22);
-  color: var(--text, #dfe7f1); font-size: 14px;
+  /* The ledger is filled in on the landing page, which is light: the dark-theme
+     fallback left it at 1.07:1, effectively invisible. */
+  color: var(--ink-2); font-size: 14px;
 }
 .ledger a { color: inherit; text-decoration: underline; }
