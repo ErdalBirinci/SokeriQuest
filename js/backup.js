@@ -7,8 +7,12 @@
    A new device should still see the gate before it plays.
    ============================================================ */
 
-const APP = 'sokeriquest-backup';
-const VERSION = 1;
+// One envelope for every Sokeri tool: `format` names the family and `app`
+// names the tool inside it. Files written before this are still read.
+const FORMAT = 'sokeri-backup';
+const FORMAT_VERSION = 1;
+const APP = 'quest';
+const LEGACY_APP = 'sokeriquest-backup';
 const KEYS = ['sq:days', 'sq:skills', 'sq:week', 'sq:recall', 'sq:day'];
 
 /** The file a player downloads: a small, readable JSON document. */
@@ -18,7 +22,11 @@ export function exportData(store = localStorage, now = new Date()) {
     const raw = store.getItem(key);
     if (raw !== null) data[key] = raw;
   }
-  return JSON.stringify({ app: APP, version: VERSION, exported: now.toISOString(), data }, null, 2);
+  return JSON.stringify(
+    { format: FORMAT, formatVersion: FORMAT_VERSION, app: APP, exported: now.toISOString(), data },
+    null,
+    2,
+  );
 }
 
 /**
@@ -32,7 +40,10 @@ export function importData(text, store = localStorage) {
   } catch {
     throw new Error('That file is not JSON.');
   }
-  if (!parsed || parsed.app !== APP || !parsed.data || typeof parsed.data !== 'object') {
+  const ours = parsed && parsed.format === FORMAT && parsed.app === APP;
+  const legacy = parsed && parsed.app === LEGACY_APP;
+  if (!ours && !legacy) throw new Error('That is not a SokeriQuest export.');
+  if (!parsed.data || typeof parsed.data !== 'object') {
     throw new Error('That is not a SokeriQuest export.');
   }
   const keys = Object.keys(parsed.data).filter((k) => KEYS.includes(k));

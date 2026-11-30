@@ -27,8 +27,9 @@ test('a backup carries the learning data and leaves the device flags behind', ()
   const text = exportData(memoryStore(SEED), new Date('2026-01-01T00:00:00Z'));
   const parsed = JSON.parse(text);
 
-  assert.equal(parsed.app, 'sokeriquest-backup');
-  assert.equal(parsed.version, 1);
+  assert.equal(parsed.format, 'sokeri-backup');
+  assert.equal(parsed.formatVersion, 1);
+  assert.equal(parsed.app, 'quest');
   assert.equal(parsed.exported, '2026-01-01T00:00:00.000Z');
   assert.deepEqual(Object.keys(parsed.data).sort(), ['sq:day', 'sq:days', 'sq:recall', 'sq:skills', 'sq:week']);
   assert.equal(parsed.data['sq:gate'], undefined);
@@ -51,6 +52,15 @@ test('a file that is not an export is refused without touching storage', () => {
   const target = memoryStore({ 'sq:days': '[]' });
   assert.throws(() => importData('not json', target), /not JSON/);
   assert.throws(() => importData('{"app":"other","data":{}}', target), /not a SokeriQuest export/);
+  // A valid file from a sibling tool carries the same envelope, not this app.
+  assert.throws(
+    () =>
+      importData(
+        '{"format":"sokeri-backup","formatVersion":1,"app":"sport","data":{"sq:days":"[]"}}',
+        target,
+      ),
+    /not a SokeriQuest export/,
+  );
   assert.throws(() => importData('{"app":"sokeriquest-backup","data":{}}', target), /no SokeriQuest data/);
   assert.throws(() => importData('{"app":"sokeriquest-backup","data":{"sq:days":5}}', target), /damaged/);
   assert.throws(() => importData('{"app":"sokeriquest-backup","data":{"sq:days":"{oops"}}', target), /damaged/);
