@@ -5,7 +5,8 @@
   "description": "A browser simulation of one day with type 1 diabetes: insulin timing, carbohydrates, stress, illness and exercise.",
   "type": "module",
   "scripts": {
-    "start": "node serve.mjs",
+    "status": "node scripts/status.mjs",
+    "start": "node scripts/status.mjs && node serve.mjs",
     "test": "node --test",
     "audit": "node tools/audit.mjs",
     "validate": "node tools/validate.mjs",
