@@ -46,6 +46,11 @@ jobs:
       - name: Configure Pages
         uses: actions/configure-pages@v6
 
+      # status.json is generated, not committed: the hub's card fetches it for the
+      # version chip, so it has to come from the version in package.json.
+      - name: Write status.json
+        run: node scripts/status.mjs
+
       # The branch build published the repository root. upload-pages-artifact
       # drops .git, .github and dotfiles on its own, and nothing here installs
       # dependencies, so the artifact is the repository tree as committed.
