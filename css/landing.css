@@ -855,7 +855,7 @@ h3 { font-size: 17px; letter-spacing: -0.02em; }
 .footer-brand { display: flex; align-items: center; gap: 12px; }
 .footer-brand b { display: block; font-size: 14px; letter-spacing: -0.01em; }
 .footer-brand span { display: block; font-size: 12px; color: var(--muted); }
-.footer-links { display: flex; gap: 22px; font-size: 13px; color: var(--ink-2); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 10px 22px; font-size: 13px; color: var(--ink-2); }
 .footer-links a:hover { color: var(--mint); }
 .footer-fine {
   display: flex;
