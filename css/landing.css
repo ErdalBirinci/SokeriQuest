@@ -1027,3 +1027,40 @@ h3 { font-size: 17px; letter-spacing: -0.02em; }
   color: var(--ink-2); font-size: 14px;
 }
 .ledger a { color: inherit; text-decoration: underline; }
+
+/* ---------- mobile section menu + visible Play action ---------- */
+.nav-menu { display: none; position: relative; }
+.nav-menu summary {
+  display: flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: rgba(255,255,255,0.5);
+  font: 600 12px/1 var(--font); color: var(--ink); cursor: pointer;
+  list-style: none;
+}
+.nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu nav {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+  display: grid; min-width: 190px; padding: 8px;
+  border: 1px solid var(--line); border-radius: 16px;
+  background: var(--paper, #fbfaf6); box-shadow: 0 24px 44px -24px rgba(10,25,40,.35);
+}
+.nav-menu nav a {
+  display: flex; align-items: center; min-height: 44px; padding: 0 12px;
+  border-radius: 10px; font-size: 13.5px; color: var(--ink);
+}
+.nav-menu nav a:hover { background: rgba(35,122,69,.08); }
+
+@media (max-width: 760px) {
+  .nav-links { display: none; }
+  .nav-menu { display: block; }
+  .nav-inner > .btn { display: inline-flex; height: 40px; padding: 0 12px; font-size: 12px; }
+  .footer { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+}
+
+/* The fixed family pill sits over the footer once the page ends. */
+.footer { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+
+/* On a phone the fixed pill lands on top of the preview card; the footer link remains. */
+@media (max-width: 760px) {
+  .sokeri-family-link { display: none; }
+}

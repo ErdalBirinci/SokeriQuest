@@ -7,8 +7,9 @@
 <meta name="description" content="Practice the day before it happens. A browser simulation of insulin timing, fast and slow carbs, stress, illness and exercise — with a real pharmacokinetic engine." />
 <link rel="stylesheet" href="css/landing.css" />
 <link rel="manifest" href="manifest.webmanifest" />
-<link rel="icon" href="icon.svg" type="image/svg+xml" />
-<meta name="theme-color" content="#f6f4ef" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" sizes="180x180" />
+    <meta name="theme-color" content="#f6f4ef" />
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="SokeriQuest" />
 <meta property="og:title" content="SokeriQuest — A 24-hour glucose simulation" />
@@ -41,6 +42,7 @@
 <style>
   .sokeri-family-link{position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483000;display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;background:#237A45;color:#fff;font:600 12px/1 system-ui,sans-serif;text-decoration:none;box-shadow:0 2px 10px rgba(0,0,0,.18)}
   .sokeri-family-link:hover,.sokeri-family-link:focus-visible{background:#1a5c34;color:#fff}
+  @media (max-width:760px){.sokeri-family-link{display:none}}
 </style>
 
 <div class="grain" aria-hidden="true"></div>
@@ -57,6 +59,17 @@
       <a href="#scenarios">Scenarios</a>
       <a href="#faq">FAQ</a>
     </nav>
+    <details class="nav-menu">
+      <summary>Sections</summary>
+      <nav aria-label="Sections">
+        <a href="#why">Why</a>
+        <a href="#model">The engine</a>
+        <a href="#scenarios">Scenarios</a>
+        <a href="#faq">FAQ</a>
+        <a href="trainer.html">Carb drill</a>
+        <a href="accuracy.html">How real?</a>
+      </nav>
+    </details>
     <a class="btn btn-dark btn-sm" href="game.html">Play the demo <span class="arr">→</span></a>
   </div>
 </header>
@@ -87,7 +100,7 @@
         <ul class="hero-meta">
           <li>No account</li>
           <li>No install</li>
-          <li>6 scenarios</li>
+          <li>18 days · 5 drills</li>
         </ul>
       </div>
 
@@ -157,7 +170,7 @@
         <li><b data-count="1440">1,440</b><span>simulated minutes per day</span></li>
         <li><b data-count="5">5</b><span>insulin action profiles</span></li>
         <li><b data-count="26">26</b><span>foods with real glycemic index</span></li>
-        <li><b data-count="6">6</b><span>playable scenarios</span></li>
+        <li><b data-count="18">18</b><span>simulated days</span></li>
       </ul>
     </div>
   </section>
@@ -326,9 +339,9 @@
   <section class="section" id="scenarios">
     <div class="shell">
       <div class="section-head reveal">
-        <p class="eyebrow"><span class="dot"></span>Seventeen days</p>
+        <p class="eyebrow"><span class="dot"></span>18 simulated days</p>
         <h2>Same physiology. Different weather.</h2>
-        <p class="body-lg narrow">Each scenario changes the insulin profile and what the day throws at you.</p>
+        <p class="body-lg narrow">Eleven full days, two special ones and five short drills. Each day changes the insulin profile and what it throws at you.</p>
       </div>
 
       <p class="ledger" id="skillLedger" hidden></p>

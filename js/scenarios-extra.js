@@ -3,7 +3,7 @@
    Same shape as js/data.js: the only hand-written judgement is the
    copy; refTir is measured by `npm run measure`.
 
-   Two full days (a steroid course, a fasting day) and four short
+   Two full days (a steroid course, a fasting day) and five short
    drills that isolate one classic mistake. `micro: true` keeps the
    drills out of the main grid and puts them in the mistake lab.
    ============================================================ */
