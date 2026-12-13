@@ -1,6 +1,6 @@
 /* ============================================================
    skills.js — the habits a player keeps getting wrong
-   Seventeen days are a curriculum only if something remembers what
+   Eighteen days are a curriculum only if something remembers what
    the last few days said. This keeps a rolling window of the last
    seven days in this browser, never on a server, and drops a day once
    it is old enough that the habit it tested has been answered since.

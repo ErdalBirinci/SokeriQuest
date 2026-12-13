@@ -1026,3 +1026,22 @@ a.icon-btn { display: inline-flex; align-items: center; text-decoration: none; }
   .end-moments li { grid-template-columns: 1fr; gap: 2px; }
   .em-what { grid-column: 1; }
 }
+
+/* ---------- phone-sized controls (44 px) and clear bottom dock ---------- */
+.select-links { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.gate-more { margin: -4px 0 16px; font-size: 0.86rem; }
+.gate-more a { color: var(--mint); text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 900px) {
+  .app { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
+  .dock { bottom: calc(10px + env(safe-area-inset-bottom)); }
+  .chart-tools { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+  .tiny-btn { min-height: 44px; padding: 0 12px; font-size: 12px; border-radius: 10px; }
+  .icon-btn { height: 44px; min-width: 44px; font-size: 12px; }
+  .speed-group button { min-height: 44px; min-width: 44px; padding: 0 8px; font-size: 12px; }
+  .nav-links a, .footer-links a { min-height: 44px; display: inline-flex; align-items: center; }
+}
+@media (max-width: 560px) {
+  .speed-group button { min-height: 44px; min-width: 44px; }
+  .chart-tools { gap: 5px; }
+  .tiny-btn { padding: 0 10px; }
+}

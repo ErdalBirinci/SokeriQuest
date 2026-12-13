@@ -279,3 +279,14 @@ if (ledger) {
   }
   ledger.hidden = false;
 }
+
+/* The mobile section menu closes after a jump, or with Escape. */
+const sectionMenu = document.querySelector('.nav-menu');
+if (sectionMenu) {
+  sectionMenu.addEventListener('click', (event) => {
+    if (event.target.closest('a')) sectionMenu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sectionMenu.open) sectionMenu.open = false;
+  });
+}
